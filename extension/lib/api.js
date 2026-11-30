@@ -1,5 +1,6 @@
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
+import {ApiError} from './errors.js';
 
 export const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 
@@ -15,14 +16,7 @@ Soup.Session.prototype._sendAndRead ??= function (msg) {
     });
 };
 
-export class ApiError extends Error {
-    /** @param {number} status */
-    constructor(status) {
-        super(`HTTP ${status}`);
-        this.name = 'ApiError';
-        this.status = status;
-    }
-}
+export {ApiError};
 
 /**
  * GET /api/oauth/usage. Nunca inclui o token em mensagens de erro.
