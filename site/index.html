@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Breath · Seus limites do Claude na barra do Linux</title>
-<meta name="description" content="O Breath mostra na barra do Linux quanto você já usou do Claude na sessão de 5 horas e na semana, e avisa antes de acabar.">
+<title>Breath · Seus limites do Claude na barra do Linux e do Windows</title>
+<meta name="description" content="O Breath mostra na barra do Linux e do Windows quanto você já usou do Claude na sessão de 5 horas e na semana, e avisa antes de acabar.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://gaabrenno.github.io/breath/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Breath: seus limites do Claude na barra do Linux">
+<meta property="og:title" content="Breath: seus limites do Claude na barra do Linux e do Windows">
 <meta property="og:description" content="Sessão de 5 horas e semana sempre à vista, com aviso antes de acabar. Open source, instala com um comando.">
 <meta property="og:url" content="https://gaabrenno.github.io/breath/">
 <meta name="theme-color" content="#0d172b">
@@ -119,6 +119,11 @@ caption{text-align:left}
 .cmd code{font:400 1rem/1.6 var(--mono);white-space:normal;overflow-wrap:anywhere}
 .cmd button{justify-self:start;font:700 .95rem var(--sans);background:var(--ink);color:var(--night);border:0;padding:10px 18px;border-radius:10px;cursor:pointer}
 .cmd button:hover{background:#fff}
+.os{font-size:1rem;margin:22px 0 10px;color:var(--ink-soft);font-weight:700}
+.install .intro + .os{margin-top:0}
+.install .cmd + .cur{margin-bottom:6px}
+.faq code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+.cur code{font-family:var(--mono);font-size:.92em;color:var(--ink);overflow-wrap:anywhere}
 .reqs{margin:22px 0 0;padding:0;list-style:none;color:var(--ink-soft)}
 .reqs li{padding:6px 0 6px 26px;position:relative}
 .reqs li::before{content:"";position:absolute;left:4px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--blue)}
@@ -214,9 +219,9 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
 <path d="M157.7 159.0 A62 62 0 1 1 157.7 97.0" fill="none" stroke="url(#lg-blue)" stroke-width="16" stroke-linecap="round"/>
 <path d="M120 112 H192 C214 112 222 96 212 84 C204 75 190 80 192 92" fill="none" stroke="#cfe3fb" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M136 144 H200 C222 144 230 162 220 174 C212 183 198 178 200 166" fill="none" stroke="#f5c542" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-</svg><div class="word">Breath<small>Limites do Claude na barra do Linux</small></div></div>
+</svg><div class="word">Breath<small>Limites do Claude na barra do Linux e do Windows</small></div></div>
       <h1>Nesse ritmo, seu limite semanal acaba sexta de madrugada.</h1>
-      <p class="lede"><strong>O Breath te avisa antes.</strong> Ele mostra na barra do Linux quanto você já usou do Claude na sessão de 5 horas e na semana.</p>
+      <p class="lede"><strong>O Breath te avisa antes.</strong> Ele mostra na barra do Linux e do Windows quanto você já usou do Claude na sessão de 5 horas e na semana.</p>
       <div class="cta">
         <a class="btn btn-primary" href="#instalar">Instalar</a>
         <a class="btn btn-ghost" href="https://github.com/gaabrenno/breath">Ver no GitHub</a>
@@ -276,12 +281,13 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
   </section>
 
   <section class="s" id="onde">
-    <h2>Funciona no seu Linux</h2>
-    <p class="intro">O instalador descobre o seu ambiente e coloca o Breath no lugar certo.</p>
+    <h2>Funciona no Linux e no Windows</h2>
+    <p class="intro">No Linux, o instalador descobre o seu ambiente e coloca o Breath no lugar certo. No Windows, ele é um app próprio, instalado pelo winget.</p>
     <table>
       <tr><th scope="row">GNOME 45 a 50</th><td>Os dois anéis na barra superior, com os detalhes ao passar o mouse.</td></tr>
       <tr><th scope="row">KDE Plasma, XFCE, Cinnamon, MATE, Budgie</th><td>Dois ícones na bandeja. O clique abre o painel de detalhes junto do mouse.</td></tr>
       <tr><th scope="row">Hyprland, Sway, i3</th><td>O comando <code>breath</code>, pronto para a waybar, a polybar e o i3blocks.</td></tr>
+      <tr><th scope="row">Windows 11</th><td>Dois anéis na bandeja da barra de tarefas. O clique abre o painel de detalhes; um aviso ajuda a fixá-los na barra.</td></tr>
     </table>
   </section>
 
@@ -290,10 +296,17 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
       <div>
         <h2>Instale com um comando</h2>
         <p class="intro" style="margin-bottom:28px">Sem login e sem configuração. O Breath usa a sessão que o Claude Code já tem no seu computador e se atualiza sozinho.</p>
+        <h3 class="os">No Linux</h3>
         <div class="cmd">
           <code id="cmd">curl -fsSL https://raw.githubusercontent.com/<wbr>gaabrenno/breath/main/install.sh | bash</code>
-          <button type="button" id="copy">Copiar</button>
+          <button type="button" data-copy="cmd">Copiar</button>
         </div>
+        <h3 class="os">No Windows 11</h3>
+        <div class="cmd">
+          <code id="cmd-win">winget install gaabrenno.Breath</code>
+          <button type="button" data-copy="cmd-win">Copiar</button>
+        </div>
+        <p class="cur">A entrada no winget ainda está sendo publicada. Até lá, baixe o instalador <code>Breath_X.Y.Z_x64-setup.exe</code> nas <a href="https://github.com/gaabrenno/breath/releases">Releases</a>. Se o Controle Inteligente de Aplicativos (Smart App Control) estiver ligado, ele bloqueia o Breath, que não é assinado.</p>
         <p class="cur">Instala a versão mais recente: <b data-versao>v1.1.1</b>. <a href="#novidades">O que mudou</a></p>
         <ul class="reqs">
           <li>Claude Code instalado e logado com assinatura Pro ou Max</li>
@@ -303,7 +316,7 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
       <div class="faq">
         <details><summary>Preciso fazer login no Breath?</summary><p>Não. Ele só lê o acesso que o Claude Code já guarda no computador, nunca pede senha e nunca altera esse arquivo.</p></details>
         <details><summary>Meus dados saem do computador?</summary><p>Só a consulta de uso, que vai direto para a Anthropic. Nada mais é enviado.</p></details>
-        <details><summary>Como desinstalo?</summary><p>Um comando remove tudo. Ele está no README do projeto.</p></details>
+        <details><summary>Como desinstalo?</summary><p>No Linux, um comando remove tudo. Ele está no README do projeto. No Windows, use Configurações → Aplicativos ou <code>winget uninstall gaabrenno.Breath</code>.</p></details>
       </div>
     </div>
   </section>
@@ -351,9 +364,9 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
   addEventListener('resize', update);
   update();
 })();
-document.getElementById('copy').addEventListener('click', async e => {
+for (const btn of document.querySelectorAll('[data-copy]')) btn.addEventListener('click', async e => {
   const b = e.currentTarget;
-  try { await navigator.clipboard.writeText(document.getElementById('cmd').textContent); b.textContent = 'Copiado'; }
+  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = 'Copiado'; }
   catch { b.textContent = 'Selecione e copie'; }
   setTimeout(() => { b.textContent = 'Copiar'; }, 2000);
 });
