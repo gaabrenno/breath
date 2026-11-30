@@ -8,4 +8,5 @@ pub mod paths;
 pub mod pin;
 pub mod place;
 pub mod ring;
+pub mod toggle;
 pub mod update;

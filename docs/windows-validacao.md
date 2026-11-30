@@ -59,7 +59,7 @@ Onde o Breath guarda as coisas:
 | `%LOCALAPPDATA%\Breath\state.json` | A última leitura oficial e os avisos de 90% já mostrados |
 | `%LOCALAPPDATA%\Breath\prefs.json` | Preferências: `autostartSet`, `pinFirstShown`, `pinLastShownMs`, `pinNever` e, durante uma atualização, `justUpdated` |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, valor `Breath` | Iniciar com o Windows |
-| `%LOCALAPPDATA%\io.github.gaabrenno.breath` | Dados do WebView2 (criado pelo próprio WebView2) |
+| `%LOCALAPPDATA%\io.github.gaabrenno.breath` | Dados do WebView2 (criado pelo próprio WebView2; a desinstalação apaga) |
 
 Para fechar o Breath: clique direito num anel → **Sair**.
 
@@ -176,7 +176,8 @@ caracteres), mas a primeira linha aparece sempre. Os acentos aparecem certos.
 3. Clique fora do painel, na área de trabalho ou em outra janela.
 4. Abra de novo e aperte **Esc**.
 5. Abra de novo e clique no mesmo anel.
-6. Se tiver dois monitores, ou a barra num lugar diferente do padrão, repita o 1.
+6. Com o painel fechado, dê um **duplo clique** num anel.
+7. Se tiver dois monitores, ou a barra num lugar diferente do padrão, repita o 1.
 
 **O que deve acontecer:**
 
@@ -186,6 +187,7 @@ caracteres), mas a primeira linha aparece sempre. Os acentos aparecem certos.
 - Clicar **dentro** do painel não o fecha.
 - Clicar **fora** fecha. Esc fecha. Clicar no mesmo anel com o painel aberto
   fecha.
+- O duplo clique abre o painel e ele **fica aberto** (não abre e fecha na hora).
 - O tema segue o do Windows (claro ou escuro).
 - Nenhum botão do painel aparece na barra de tarefas nem no Alt+Tab.
 
@@ -350,9 +352,10 @@ reabrir o Breath.
 
 **Como fazer:** Configurações → Aplicativos → Aplicativos instalados → Breath →
 **Desinstalar**. O desinstalador do Tauri mostra uma caixa **Excluir dados do
-aplicativo** (*Delete the application data*), desmarcada por padrão; marcada, ela
-apaga `%LOCALAPPDATA%\io.github.gaabrenno.breath`. **Anote se você marcou ou
-não** (o texto exato em português pode variar um pouco). Depois:
+aplicativo** (*Delete the application data*), desmarcada por padrão. Deixe
+**desmarcada**: o Breath apaga os dados do WebView2 de qualquer jeito. (Se
+quiser, repita depois do item D com a caixa marcada; o resultado deve ser o
+mesmo.) Depois:
 
 ```powershell
 Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Breath   # deve dar erro
@@ -368,21 +371,23 @@ Test-Path "$env:LOCALAPPDATA\io.github.gaabrenno.breath"
 - Em `%LOCALAPPDATA%\Breath` não sobram `Breath.exe`, `uninstall.exe` nem
   `prefs.json`. O `state.json` **fica de propósito** (a última leitura), então a
   pasta pode continuar existindo só com ele.
-- **Anote** se a pasta `%LOCALAPPDATA%\io.github.gaabrenno.breath` (dados do
-  WebView2) continua lá, junto com a resposta da caixa **Excluir dados do
-  aplicativo**. Com a caixa desmarcada, o esperado hoje é ela sobrar. Se a
-  decisão for apagá-la sempre, a correção vai no
-  `windows/src-tauri/nsis/hooks.nsh`.
+- A pasta `%LOCALAPPDATA%\io.github.gaabrenno.breath` (dados do WebView2)
+  **não existe mais**, com a caixa **Excluir dados do aplicativo** marcada ou
+  não: o `Test-Path` acima dá `False`.
 
 ## Conferências extras
 
 Estes pontos apareceram nas revisões do código e só dão para ver no Windows.
 
-**A. Os contadores rodam com o painel fechado.** Deixe o painel fechado por uns
-10 minutos, de preferência usando o Claude. Abra o painel: o rodapé deve dizer
-que a leitura tem **até uns 10 minutos** (normalmente 2), e os anéis devem ter
-acompanhado o uso. Se a idade passar muito disso, o WebView2 está segurando os
-contadores do painel escondido: anote quanto tempo.
+**A. Os contadores rodam com o painel fechado.** Deixe o painel fechado por
+**mais de 30 minutos** (o WebView2 aperta os contadores de páginas escondidas
+depois de uns 5 minutos), de preferência usando o Claude. Sem abrir o painel,
+passe o mouse nos anéis de tempos em tempos: os valores devem continuar mudando
+com o uso. Depois abra o painel: o rodapé deve dizer que a leitura tem **até uns
+10 minutos** (normalmente 2). Se a idade passar muito disso, o WebView2 está
+segurando os contadores do painel escondido (as flags
+`--disable-background-timer-throttling` e afins do `tauri.conf.json` não
+pegaram): anote quanto tempo.
 
 **B. Reinstalar por cima mantém a escolha de iniciar com o Windows?** No
 Gerenciador de Tarefas → Aplicativos de inicialização, **desabilite** o Breath.
@@ -401,6 +406,29 @@ botões não aparecerem, ou não fizerem nada, anote também se o toast de 90% (
 mostrar o convite para fixar. Anote se os anéis voltaram já fixados (o Windows
 guarda essa escolha pelo caminho do executável, que é o mesmo).
 
+**E. Instalação pelo winget (manifesto local).** Antes da entrada no winget
+existir, dá para simular com um manifesto local apontando para o instalador do
+CI. O winget só baixa de `https://`: suba o `Breath_X.Y.Z_x64-setup.exe` do
+artefato num endereço público (por exemplo, a release de um repositório de
+teste seu; o arquivo de uma release de rascunho não serve, porque pede login) e
+gere o manifesto com
+`wingetcreate new <url do setup.exe>` (veja o caminho A de
+[`windows-publicacao.md`](windows-publicacao.md)), respondendo **não** quando
+ele perguntar se deve enviar: os arquivos YAML ficam numa pasta local, que ele
+mostra no fim (abaixo, `<pasta do manifesto>`). Desinstale o Breath antes. O
+primeiro comando precisa de um PowerShell **de administrador**; o segundo, não:
+
+```powershell
+winget settings --enable LocalManifestFiles
+winget install --manifest <pasta do manifesto>
+```
+
+**O que deve acontecer:** o `winget` instala sem perguntas e **nada abre
+sozinho**: nenhum anel na bandeja, nenhum `Breath.exe` no Gerenciador de
+Tarefas, nenhum valor `Breath` na chave `Run`. Abra o Breath pelo menu Iniciar:
+os anéis aparecem, o convite para fixar aparece e o valor `Breath` passa a
+existir na chave `Run`. Reinicie o Windows: o Breath abre sozinho.
+
 ## Registro
 
 Copie a tabela, preencha e guarde junto da issue ou do PR da validação.
@@ -414,7 +442,7 @@ Copie a tabela, preencha e guarde junto da issue ou do PR da validação.
 | 4 | "Fixar agora" abre a tela certa | | |
 | 5 | `rings_hidden`: (a) fixados = sem convite; (b) ocultos = convite | | |
 | 6 | Dica ao passar o mouse | | |
-| 7 | Painel: abre dentro da tela, fecha ao clicar fora, não fecha ao clicar dentro | | |
+| 7 | Painel: abre dentro da tela, fecha ao clicar fora, não fecha ao clicar dentro, duplo clique deixa aberto | | |
 | 8 | Atualizar agora | | |
 | 9 | Abrir uso no claude.ai | | |
 | 10 | Sem login: "–" e o texto de login | | |
@@ -423,11 +451,12 @@ Copie a tabela, preencha e guarde junto da issue ou do PR da validação.
 | 13 | Uma instância só | | |
 | 14 | Atualização: anéis continuam fixados e toast "atualizado" | | |
 | 15 | Escala de 150%: anéis nítidos | | |
-| 16 | Desinstalação limpa (anotar a caixa "Excluir dados do aplicativo" e a pasta do WebView2) | | |
-| A | Contadores com o painel fechado | | |
+| 16 | Desinstalação limpa, inclusive a pasta do WebView2 (com a caixa "Excluir dados do aplicativo" desmarcada) | | |
+| A | Contadores continuam com o painel fechado por mais de 30 min | | |
 | B | Reinstalar por cima: inicialização desabilitada continua desabilitada? | | |
 | C | Botões do toast | | |
 | D | Reinstalar depois de desinstalar | | |
+| E | `winget install --manifest`: nada abre sozinho; depois de abrir pelo Iniciar, autostart funciona no reinício | | |
 
 Depois da validação:
 

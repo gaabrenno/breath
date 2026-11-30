@@ -1,10 +1,11 @@
 //! Os dois anéis na bandeja, o menu nativo e a janela do painel.
 
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use breath_core::place::{panel_position, Rect as PlaceRect};
 use breath_core::ring::{render_ring, RingSpec};
+use breath_core::toggle::{self, Action};
 use serde::Deserialize;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
@@ -20,9 +21,6 @@ use crate::lock;
 pub const RING_IDS: [&str; 2] = ["session", "weekly"];
 pub const PANEL: &str = "panel";
 pub const PANEL_WIDTH: f64 = 360.0;
-/// Um clique no anel logo depois de o painel fechar por perda de foco é o
-/// mesmo clique que tirou o foco: fecha, não reabre.
-const REOPEN_GUARD: Duration = Duration::from_millis(500);
 /// Cinza de "sem dados" (`COLORS.gray` de thresholds.js).
 const GRAY: &str = "#888888";
 
@@ -54,6 +52,8 @@ pub struct RingsPayload {
 pub struct PanelState {
     /// Quando o painel fechou por perda de foco.
     hidden_at: Mutex<Option<Instant>>,
+    /// Quando o painel abriu pela última vez (guarda do duplo clique).
+    shown_at: Mutex<Option<Instant>>,
     /// Retângulo (físico) do último anel clicado, para reposicionar ao redimensionar.
     anchor: Mutex<Option<PlaceRect>>,
     /// Altura lógica do conteúdo, informada pelo JS.
@@ -177,21 +177,24 @@ fn panel(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(PANEL)
 }
 
+fn since(at: &Mutex<Option<Instant>>) -> Option<std::time::Duration> {
+    lock(at).map(|t| t.elapsed())
+}
+
 fn toggle_panel(app: &AppHandle, icon: PlaceRect) {
     let Some(win) = panel(app) else { return };
-    if win.is_visible().unwrap_or(false) {
-        hide_panel(app);
-        return;
-    }
     let state = app.state::<PanelState>();
-    if lock(&state.hidden_at).is_some_and(|t| t.elapsed() < REOPEN_GUARD) {
-        return;
+    let visible = win.is_visible().unwrap_or(false);
+    match toggle::on_click(visible, since(&state.shown_at), since(&state.hidden_at)) {
+        Action::Show => show_at(app, &win, icon),
+        Action::Hide => hide_panel(app),
+        Action::Ignore => {}
     }
-    show_at(app, &win, icon);
 }
 
 fn show_at(app: &AppHandle, win: &WebviewWindow, icon: PlaceRect) {
     *lock(&app.state::<PanelState>().anchor) = Some(icon);
+    mark_shown(app);
     if let Err(e) = place(app, win) {
         eprintln!("breath: posicionar o painel: {e}");
     }
@@ -214,11 +217,16 @@ pub fn show_panel(app: &AppHandle) {
     match icon {
         Some(icon) => show_at(app, &win, icon),
         None => {
+            mark_shown(app);
             let _ = win.show();
             let _ = win.set_focus();
             let _ = app.emit("panel-shown", ());
         }
     }
+}
+
+fn mark_shown(app: &AppHandle) {
+    *lock(&app.state::<PanelState>().shown_at) = Some(Instant::now());
 }
 
 fn corner_of_work_area(app: &AppHandle) -> Option<PlaceRect> {
@@ -296,16 +304,26 @@ pub fn hide_panel(app: &AppHandle) {
 }
 
 /// O painel some ao perder o foco; fechar (Alt+F4) só esconde, porque a
-/// WebView dele é onde o runtime roda.
+/// WebView dele é onde o runtime roda (por isso o `additionalBrowserArgs` do
+/// tauri.conf.json desliga o freio de contadores de páginas escondidas).
 pub fn setup_panel(app: &AppHandle) {
     let Some(win) = panel(app) else { return };
     let handle = app.clone();
     win.on_window_event(move |event| match event {
         WindowEvent::Focused(false) => {
             let Some(w) = panel(&handle) else { return };
-            if w.is_visible().unwrap_or(false) {
-                let _ = w.hide();
-                *lock(&handle.state::<PanelState>().hidden_at) = Some(Instant::now());
+            let state = handle.state::<PanelState>();
+            let visible = w.is_visible().unwrap_or(false);
+            match toggle::on_blur(visible, since(&state.shown_at)) {
+                Action::Hide => {
+                    let _ = w.hide();
+                    *lock(&state.hidden_at) = Some(Instant::now());
+                }
+                // Segundo clique de um duplo clique no anel: fica e pega o foco de volta.
+                Action::Ignore if visible => {
+                    let _ = w.set_focus();
+                }
+                _ => {}
             }
         }
         WindowEvent::CloseRequested { api, .. } => {

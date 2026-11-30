@@ -20,6 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/gaabrenno/breath/main/install.sh | 
 ```powershell
 # Windows 11: a entrada no winget ainda não está no ar; até lá, use o instalador das Releases (veja "No Windows")
 winget install gaabrenno.Breath
+# Depois, abra o Breath uma vez pelo menu Iniciar
 ```
 
 <p align="center"><sub>Linux (GNOME, KDE, XFCE, Cinnamon…) · Windows 11 · Claude Code com assinatura Pro ou Max · sem login, sem configuração</sub></p>
@@ -112,7 +113,12 @@ winget install gaabrenno.Breath
 ```
 
 Só Windows 11. A instalação é por usuário, em `%LOCALAPPDATA%\Breath`, sem pedir
-administrador, e o Breath passa a abrir junto com o Windows.
+administrador.
+
+**Depois do `winget install`, abra o Breath uma vez pelo menu Iniciar.** O
+`winget` instala em silêncio e não abre o app. É essa primeira abertura que liga
+o início com o Windows e mostra o aviso para fixar os anéis. Daí em diante, ele
+abre sozinho com o Windows.
 
 O Breath aparece como dois anéis na bandeja, um por limite. **Clique** em um deles
 para abrir o painel de detalhes, com os botões **Atualizar agora** e **Abrir uso
@@ -139,7 +145,9 @@ setinha para a barra. O item **Fixar na barra…** do menu abre a mesma tela.
 🔄 **Atualizações.** O Breath procura uma versão nova ao abrir e a cada 6 horas,
 instala sozinho e avisa: *"Breath atualizado para a versão X.Y.Z"*. A
 atualização automática ainda está sendo ligada: enquanto isso, rode
-`winget upgrade gaabrenno.Breath` ou instale o instalador novo por cima.
+`winget upgrade gaabrenno.Breath` ou instale o instalador novo por cima. Depois
+do `winget upgrade`, abra o Breath de novo pelo menu Iniciar: a atualização pelo
+`winget` fecha o app e não o reabre.
 
 ### Comando `breath`
 

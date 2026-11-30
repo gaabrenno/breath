@@ -90,8 +90,8 @@ jobs:
           retention-days: 14
 
       # Instala em silêncio, liga o autostart pela flag de teste, desinstala em
-      # silêncio e confere que a desinstalação limpou Run\Breath e prefs.json e
-      # manteve o state.json.
+      # silêncio e confere que a desinstalação limpou Run\Breath, prefs.json e a
+      # pasta da WebView2 (io.github.gaabrenno.breath) e manteve o state.json.
       - name: Instalar, autostart e desinstalar
         working-directory: windows
         shell: pwsh
@@ -104,6 +104,7 @@ jobs:
           $dir = Join-Path $env:LOCALAPPDATA 'Breath'
           $exe = Join-Path $dir 'Breath.exe'
           $uninstaller = Join-Path $dir 'uninstall.exe'
+          $webviewDir = Join-Path $env:LOCALAPPDATA 'io.github.gaabrenno.breath'
           function RunValue { (Get-ItemProperty -Path $runKey -Name 'Breath' -ErrorAction SilentlyContinue).Breath }
 
           $setup = Get-ChildItem 'target\release\bundle\nsis\*-setup.exe' | Select-Object -First 1
@@ -128,6 +129,8 @@ jobs:
           # Dados que o app teria gravado; o desligar do Gerenciador de Tarefas.
           Set-Content -Path (Join-Path $dir 'prefs.json') -Value '{"autostartSet":true}' -NoNewline
           Set-Content -Path (Join-Path $dir 'state.json') -Value '{}' -NoNewline
+          New-Item -ItemType Directory -Path (Join-Path $webviewDir 'EBWebView') -Force | Out-Null
+          Set-Content -Path (Join-Path $webviewDir 'EBWebView\Local State') -Value '{}' -NoNewline
           New-Item -Path $approvedKey -Force | Out-Null
           New-ItemProperty -Path $approvedKey -Name 'Breath' -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
 
@@ -142,13 +145,14 @@ jobs:
           }
           # O hook roda depois de apagar os arquivos; dá um respiro para ele.
           $deadline = (Get-Date).AddSeconds(30)
-          while ((RunValue) -or (Test-Path (Join-Path $dir 'prefs.json'))) {
+          while ((RunValue) -or (Test-Path (Join-Path $dir 'prefs.json')) -or (Test-Path $webviewDir)) {
             if ((Get-Date) -gt $deadline) { break }
             Start-Sleep -Seconds 1
           }
 
           if (RunValue) { Fail 'Run\Breath continua depois da desinstalação' }
           if (Test-Path (Join-Path $dir 'prefs.json')) { Fail 'prefs.json continua depois da desinstalação' }
+          if (Test-Path $webviewDir) { Fail "dados da WebView2 continuam em $webviewDir depois da desinstalação" }
           if (-not (Test-Path (Join-Path $dir 'state.json'))) { Fail 'state.json sumiu (deveria ficar)' }
           if ((Get-ItemProperty -Path $approvedKey -Name 'Breath' -ErrorAction SilentlyContinue)) { Fail 'StartupApproved\Run\Breath continua depois da desinstalação' }
           Write-Host 'OK: instalar, autostart e desinstalar limpo'
@@ -207,7 +211,8 @@ jobs:
 
       # tauri.release.conf.json liga createUpdaterArtifacts só aqui: o PR
       # continua sem chave.
-      - uses: tauri-apps/tauri-action@v0
+      # Ações de terceiros com secrets: presas pelo SHA do commit (a tag no comentário).
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -254,7 +259,7 @@ jobs:
     if: vars.WINGET_ENABLED == 'true'
     runs-on: windows-latest
     steps:
-      - uses: vedantmgoyal9/winget-releaser@v2
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: gaabrenno.Breath
           installers-regex: '_x64-setup\.exe$'
