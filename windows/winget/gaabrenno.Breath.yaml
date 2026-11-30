@@ -6,9 +6,7 @@
 # manifesto aceito e troca só versão, URL e SHA256.
 #
 # Os moderadores esperam en-US como DefaultLocale; o pt-BR entra como locale extra.
-# Licença: o repositório ainda não tem LICENSE, então não dá para dizer "MIT".
-# Se adotar MIT, crie o LICENSE e troque por `License: MIT` e
-# `LicenseUrl: https://github.com/gaabrenno/breath/blob/main/LICENSE`.
+# Licença: MIT (arquivo LICENSE na raiz do repositório).
 
 # gaabrenno.Breath.yaml
 PackageIdentifier: gaabrenno.Breath
@@ -38,8 +36,8 @@ Publisher: gaabrenno
 PublisherUrl: https://github.com/gaabrenno
 PackageName: Breath
 PackageUrl: https://gaabrenno.github.io/breath/
-License: Copyright (c) gaabrenno
-LicenseUrl: https://github.com/gaabrenno/breath
+License: MIT
+LicenseUrl: https://github.com/gaabrenno/breath/blob/main/LICENSE
 ShortDescription: Shows in the Windows tray how much of your Claude usage limits is left (5-hour session and week).
 Moniker: breath
 Tags: [claude, anthropic, tray, usage]

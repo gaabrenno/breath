@@ -3,6 +3,7 @@ name = "breath"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "MIT"
 description = "Breath para Windows: anéis de uso do Claude na bandeja"
 default-run = "Breath"
 

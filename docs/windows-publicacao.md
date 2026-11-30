@@ -136,10 +136,8 @@ anexados (se houver).
 ## 5. Primeira entrada no winget (manual, uma vez)
 
 O winget só atualiza sozinho um pacote que já existe nele. Por isso a primeira
-versão é enviada à mão. Antes, confira a licença: o repositório ainda **não tem
-arquivo LICENSE**. O modelo `windows/winget/gaabrenno.Breath.yaml` diz o que está
-valendo hoje ("Copyright (c) gaabrenno"). Se quiser MIT, crie o `LICENSE` antes e
-use `License: MIT`.
+versão é enviada à mão. A licença é **MIT** (arquivo `LICENSE` na raiz): use
+`License: MIT` e `LicenseUrl: https://github.com/gaabrenno/breath/blob/main/LICENSE`.
 
 Use como referência o modelo `windows/winget/gaabrenno.Breath.yaml`. Os valores
 que importam são:

@@ -404,4 +404,4 @@ Como validar numa máquina real: [`docs/windows-validacao.md`](docs/windows-vali
 
 </details>
 
-<p align="center"><sub>Projeto independente, sem vínculo com a Anthropic. Claude é uma marca da Anthropic.</sub></p>
+<p align="center"><sub>Licença <a href="LICENSE">MIT</a>. Projeto independente, sem vínculo com a Anthropic. Claude é uma marca da Anthropic.</sub></p>
