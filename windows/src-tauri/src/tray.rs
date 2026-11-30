@@ -10,7 +10,7 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent,
 };
 
 use crate::lock;
@@ -225,8 +225,11 @@ fn place(app: &AppHandle, win: &WebviewWindow) -> tauri::Result<()> {
     let pw = (PANEL_WIDTH * scale).round() as i32;
     let ph = (height * scale).round() as i32;
     let (x, y) = panel_position(icon, pw, ph, work);
+    // Posição e tamanho em pixels físicos do monitor de destino: com DPIs
+    // diferentes entre monitores, um tamanho lógico seria convertido pela
+    // escala do monitor atual da janela e não bateria com a posição calculada.
     win.set_position(PhysicalPosition::new(x, y))?;
-    win.set_size(LogicalSize::new(PANEL_WIDTH, height))?;
+    win.set_size(PhysicalSize::new(pw.max(1) as u32, ph.max(1) as u32))?;
     Ok(())
 }
 
@@ -240,7 +243,13 @@ pub fn panel_resize(app: &AppHandle, height: f64) -> tauri::Result<()> {
     if win.is_visible().unwrap_or(false) {
         place(app, &win)
     } else {
-        win.set_size(LogicalSize::new(PANEL_WIDTH, height))
+        // Escondido não há monitor de destino; usa a escala atual da janela.
+        // place() recalcula o tamanho físico ao mostrar.
+        let scale = win.scale_factor().unwrap_or(1.0);
+        win.set_size(PhysicalSize::new(
+            (PANEL_WIDTH * scale).round() as u32,
+            (height * scale).round().max(1.0) as u32,
+        ))
     }
 }
 

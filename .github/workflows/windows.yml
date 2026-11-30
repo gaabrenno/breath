@@ -12,6 +12,7 @@ on:
       - "package.json"
       - ".github/workflows/windows.yml"
   push:
+    branches: [main]
     paths:
       - "windows/**"
       - "extension/lib/**"
