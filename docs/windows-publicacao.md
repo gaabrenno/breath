@@ -44,7 +44,11 @@ Os Breath instalados só aceitam uma atualização assinada com esta chave. Ela 
 cd windows
 npm ci
 npx tauri signer generate -w ~/.tauri/breath.key
+cd ..
 ```
+
+O `cd ..` volta para a raiz do repositório. Todos os comandos dos passos
+seguintes rodam na raiz.
 
 - O comando pede uma senha. Escolha uma e guarde num gerenciador de senhas. Ela
   vira um secret no passo 3.
@@ -113,14 +117,21 @@ release `v0.2.0` deve ter os três arquivos: `Breath_0.2.0_x64-setup.exe`, a
 `.sig` e o `latest.json`. O último passo do job confere que o `latest.json`
 aponta para o instalador desta release. Se ele passou, está certo.
 
-Se o job falhar:
+Se o job falhar, leia a linha vermelha `Error:` no log. Importante: **Re-run
+jobs** roda de novo o mesmo commit da tag. Ele não vê nada que você mudar depois
+na `main`. Então o que fazer depende do erro:
 
-- Leia a linha vermelha `Error:` no log. As falhas mais comuns são a chave
-  pública que ficou com o texto de modelo, um secret vazio, ou a tag diferente
-  da versão do `tauri.conf.json`. Neste último caso, publique sempre pelo
-  `scripts/release.sh`, que grava a mesma versão em todo lugar.
-- Depois de corrigir, apague os arquivos do Windows que já tenham sido anexados
-  à release (se houver) e use **Re-run jobs** na página do job.
+- **Secret vazio** (`TAURI_SIGNING_PRIVATE_KEY`): cadastre o secret (passo 3).
+  Depois, na página do job, use **Re-run jobs**. Esse é o único caso que se
+  resolve com o re-run.
+- **Chave pública ainda com o texto de modelo**, ou **tag diferente da versão
+  do `tauri.conf.json`**: o problema está no commit da tag, e o re-run vai falhar
+  igual. Corrija na `main` (passo 2, ou deixe o `scripts/release.sh` gravar a
+  versão) e publique uma **versão nova** com `scripts/release.sh`. A release que
+  falhou fica só com os arquivos do Linux.
+
+Antes de um re-run, apague da release os arquivos do Windows que já tenham sido
+anexados (se houver).
 
 ## 5. Primeira entrada no winget (manual, uma vez)
 
@@ -143,6 +154,7 @@ que importam são:
 | Scope | `user` |
 | MinimumOSVersion | `10.0.22000.0` (Windows 11) |
 | Architecture | `x64` |
+| Idioma padrão | `en-US` (descrição em inglês; os moderadores esperam esse padrão). O `pt-BR` entra como idioma extra. |
 
 A URL do instalador é a do arquivo anexado à release, por exemplo
 `https://github.com/gaabrenno/breath/releases/download/v0.2.0/Breath_0.2.0_x64-setup.exe`.
