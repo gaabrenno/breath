@@ -51,5 +51,12 @@
         "installerHooks": "./nsis/hooks.nsh"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/gaabrenno/breath/releases/latest/download/latest.json"],
+      "pubkey": "REPLACE_WITH_UPDATER_PUBKEY",
+      "windows": { "installMode": "passive" }
+    }
   }
 }

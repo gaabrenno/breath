@@ -4,7 +4,7 @@ import {EMPTY_VIEW, popupModel} from '../linux/text.js';
 import {MESSAGES, t} from '../windows/ui/app/i18n.js';
 import {ringsPayload, TOOLTIP_MAX} from '../windows/ui/app/rings.js';
 import {escapeHtml, panelHtml} from '../windows/ui/app/panel.js';
-import {PIN_REPEAT_MS, pinPromptDue} from '../windows/ui/app/pin.js';
+import {PIN_REPEAT_MS, pinPromptDue, takeJustUpdated} from '../windows/ui/app/pin.js';
 
 const now = Date.parse('2026-11-25T17:32:00-03:00');
 const reset = Date.parse('2026-11-25T20:00:00-03:00');
@@ -48,10 +48,21 @@ export default {
         const p = ringsPayload(view(rd(42), rd(67)), now);
         assertEq(TOOLTIP_MAX, 127);
         assertEq(p.session.tooltip,
-            'Sessão de 5h: 42%\nSessão 42% · Semanal 67%\nClique para ver os detalhes');
-        assert(p.weekly.tooltip.startsWith('Semanal: 67%\n'), p.weekly.tooltip);
+            'Breath · Sessão\nSessão de 5h: 42%\nSessão 42% · Semanal 67%\nClique para ver os detalhes');
+        assert(p.weekly.tooltip.startsWith('Breath · Semana\nSemanal: 67%\n'), p.weekly.tooltip);
         for (const r of [p.session, p.weekly])
             assert(r.tooltip.length <= TOOLTIP_MAX, `tooltip com ${r.tooltip.length}`);
+    },
+
+    'tooltip começa pelo nome do anel mesmo sem dados ou cortado': () => {
+        const p = ringsPayload(EMPTY_VIEW, now);
+        assert(p.session.tooltip.startsWith(`${t('ring.session')}\n`), p.session.tooltip);
+        assert(p.weekly.tooltip.startsWith(`${t('ring.weekly')}\n`), p.weekly.tooltip);
+        const long = view(rd(42, 'stale'), rd(67, 'estimate'), {weeklyOpus: rd(80), weeklySonnet: rd(90)});
+        for (const r of Object.values(ringsPayload(long, now))) {
+            assert(r.tooltip.length <= TOOLTIP_MAX, `tooltip com ${r.tooltip.length}`);
+            assert(r.tooltip.startsWith('Breath · '), r.tooltip);
+        }
     },
 
     'escapeHtml': () => assertEq(escapeHtml(`<b>&"'`), '&lt;b&gt;&amp;&quot;&#39;'),
@@ -102,5 +113,23 @@ export default {
         const prefs = {pinFirstShown: true, pinLastShownMs: now - 30 * PIN_REPEAT_MS};
         assertEq(pinPromptDue(prefs, now, false), false);
         assertEq(pinPromptDue(prefs, now, null), false);
+    },
+
+    'justUpdated: ausente não muda nada': () => {
+        const prefs = {pinNever: true};
+        const r = takeJustUpdated(prefs, '1.4.0');
+        assertEq(r.version, null);
+        assert(r.prefs === prefs, 'mesmo objeto');
+    },
+    'justUpdated: devolve a versão e remove a chave': () => {
+        const prefs = {autostartSet: true, justUpdated: '1.4.0'};
+        assertEq(takeJustUpdated(prefs, '1.4.0'), {version: '1.4.0', prefs: {autostartSet: true}});
+        assertEq(takeJustUpdated(prefs), {version: '1.4.0', prefs: {autostartSet: true}});
+        assertEq(prefs.justUpdated, '1.4.0'); // não muta a entrada
+    },
+    'justUpdated: versão diferente da atual ou inválida só remove': () => {
+        assertEq(takeJustUpdated({justUpdated: '1.4.0'}, '1.3.0'), {version: null, prefs: {}});
+        assertEq(takeJustUpdated({justUpdated: 7}), {version: null, prefs: {}});
+        assertEq(takeJustUpdated({justUpdated: ''}), {version: null, prefs: {}});
     },
 };

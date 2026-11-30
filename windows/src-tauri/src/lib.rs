@@ -3,8 +3,11 @@
 
 mod autostart;
 mod commands;
+mod pin;
 mod toast;
 mod tray;
+#[cfg(feature = "self-update")]
+mod update;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
@@ -41,13 +44,17 @@ pub fn run() {
         std::process::exit(code);
     }
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Primeiro plugin, como pede a documentação: o segundo processo sai já
         // aqui, e o primeiro mostra o painel.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             tray::show_panel(app);
         }))
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(feature = "self-update")]
+    let builder = builder.plugin(update::plugin());
+
+    builder
         .setup(|app| {
             let home = app.path().home_dir()?;
             let env = |k: &str| std::env::var(k).ok();
@@ -59,6 +66,8 @@ pub fn run() {
             });
             app.manage(tray::PanelState::default());
             tray::setup_panel(app.handle());
+            #[cfg(feature = "self-update")]
+            update::start(app.handle());
             Ok(())
         })
         .on_menu_event(tray::on_menu_event)
@@ -76,6 +85,9 @@ pub fn run() {
             commands::panel_resize,
             commands::panel_hide,
             commands::autostart_enable,
+            commands::rings_hidden,
+            commands::pin_prompt,
+            commands::open_pin_settings,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao iniciar o Breath")

@@ -1,5 +1,7 @@
 // Preferências do Windows em %LOCALAPPDATA%\Breath\prefs.json (objeto JSON livre)
 // e a regra do autostart: liga uma vez, na primeira execução, e nunca mais.
+// Toda gravação passa por `updatePrefs`, numa fila única: dois "lê, muda,
+// grava" ao mesmo tempo (autostart, fixar, atualizado) não perdem chaves.
 
 /** @typedef {(cmd: string, args?: object) => Promise<any>} Invoke */
 
@@ -30,6 +32,31 @@ export async function savePrefs(invoke, prefs) {
     await invoke('data_save', {name: NAME, text: JSON.stringify(prefs)});
 }
 
+/** Fim da fila de `updatePrefs` (nunca rejeita). */
+let queue = Promise.resolve();
+
+/**
+ * Lê prefs.json, chama `fn(prefs)` e grava o que ela devolver; `null` ou
+ * `undefined` = não grava. Uma chamada por vez, na ordem de chegada. Se `fn`
+ * (ou a leitura) falhar, nada é gravado, o erro volta para quem chamou e a
+ * fila segue.
+ * @param {Invoke} invoke
+ * @param {(prefs: object) => object|null|undefined|Promise<object|null|undefined>} fn
+ * @returns {Promise<object>} as prefs depois da mudança
+ */
+export function updatePrefs(invoke, fn) {
+    const run = queue.then(async () => {
+        const prefs = await loadPrefs(invoke);
+        const next = await fn(prefs);
+        if (next === null || next === undefined)
+            return prefs;
+        await savePrefs(invoke, next);
+        return next;
+    });
+    queue = run.catch(() => {});
+    return run;
+}
+
 /**
  * Na primeira execução (`autostartSet` ausente) liga o início com o Windows e
  * grava `autostartSet: true`. Depois disso nunca religa: se o usuário desligar
@@ -39,10 +66,13 @@ export async function savePrefs(invoke, prefs) {
  * @returns {Promise<boolean>} true se ligou agora
  */
 export async function ensureAutostart(invoke) {
-    const prefs = await loadPrefs(invoke);
-    if ('autostartSet' in prefs)
-        return false;
-    await invoke('autostart_enable');
-    await savePrefs(invoke, {...prefs, autostartSet: true});
-    return true;
+    let enabled = false;
+    await updatePrefs(invoke, async prefs => {
+        if ('autostartSet' in prefs)
+            return null;
+        await invoke('autostart_enable');
+        enabled = true;
+        return {...prefs, autostartSet: true};
+    });
+    return enabled;
 }

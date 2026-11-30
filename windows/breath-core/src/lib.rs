@@ -5,5 +5,7 @@ pub mod data;
 pub mod http;
 pub mod logs;
 pub mod paths;
+pub mod pin;
 pub mod place;
 pub mod ring;
+pub mod update;

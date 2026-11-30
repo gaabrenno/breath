@@ -5,7 +5,7 @@ use breath_core::{data, http, logs::LogBatch};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{autostart, lock, toast, tray, AppState};
+use crate::{autostart, lock, pin, toast, tray, AppState};
 
 /// Página de uso, a mesma do Linux.
 pub const USAGE_PAGE: &str = "https://claude.ai/settings/usage";
@@ -92,4 +92,23 @@ pub fn panel_hide(app: AppHandle) {
 #[tauri::command]
 pub async fn autostart_enable() -> Result<(), String> {
     autostart::enable()
+}
+
+/// Anéis escondidos no estouro da bandeja? `None` = não deu para saber.
+/// Experimental (veja `pin.rs`). Assíncrono: `TrayIcon::rect` pede a resposta
+/// à thread principal.
+#[tauri::command]
+pub async fn rings_hidden(app: AppHandle) -> Option<bool> {
+    pin::rings_hidden(&app)
+}
+
+#[tauri::command]
+pub async fn pin_prompt(app: AppHandle, texts: toast::PinTexts) -> Result<(), String> {
+    toast::pin_prompt(&app, &texts)
+}
+
+/// Item "Fixar na barra…" do menu: abre as Configurações da barra de tarefas.
+#[tauri::command]
+pub fn open_pin_settings(app: AppHandle) -> Result<(), String> {
+    pin::open_settings(&app)
 }

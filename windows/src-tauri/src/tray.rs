@@ -162,7 +162,7 @@ fn on_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
     }
 }
 
-fn place_rect(rect: &tauri::Rect) -> PlaceRect {
+pub(crate) fn place_rect(rect: &tauri::Rect) -> PlaceRect {
     let pos = rect.position.to_physical::<i32>(1.0);
     let size = rect.size.to_physical::<i32>(1.0);
     PlaceRect {
