@@ -1,4 +1,4 @@
-import {ApiError} from './api.js';
+import {ApiError} from './errors.js';
 import {parseCredentials} from './credentials.js';
 import {parseUsage} from './usage.js';
 import {officialReadings, estimateReadings, rateOf, SESSION_MS, WEEK_MS} from './estimate.js';

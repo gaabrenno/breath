@@ -1,7 +1,6 @@
 import {assert, assertEq} from './assert.js';
 import {normalizeState, serializeState} from '../extension/lib/statecodec.js';
 import {ApiError} from '../extension/lib/errors.js';
-import {ApiError as ApiErrorFromApi} from '../extension/lib/api.js';
 
 export default {
     'normalize vazio/lixo': () => {
@@ -12,8 +11,8 @@ export default {
         const s = {official: null, notified: Array.from({length: 25}, (_, i) => `k${i}`)};
         assertEq(JSON.parse(serializeState(s)).notified, s.notified.slice(-20));
     },
-    'ApiError reexportado': () => {
-        assert(ApiErrorFromApi === ApiError);
+    'ApiError puro': () => {
+        assert(new ApiError(429) instanceof Error);
         assertEq(new ApiError(429).message, 'HTTP 429');
     },
 };
