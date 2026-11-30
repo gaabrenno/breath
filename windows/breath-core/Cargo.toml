@@ -1,0 +1,14 @@
+[package]
+name = "breath-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Lógica testável do Breath para Windows (caminhos, dados, logs, HTTP)"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }
