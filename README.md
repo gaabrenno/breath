@@ -18,7 +18,8 @@ curl -fsSL https://raw.githubusercontent.com/gaabrenno/breath/main/install.sh | 
 ```
 
 ```powershell
-winget install gaabrenno.Breath   # Windows 11 (veja "No Windows")
+# Windows 11: a entrada no winget ainda não está no ar; até lá, use o instalador das Releases (veja "No Windows")
+winget install gaabrenno.Breath
 ```
 
 <p align="center"><sub>Linux (GNOME, KDE, XFCE, Cinnamon…) · Windows 11 · Claude Code com assinatura Pro ou Max · sem login, sem configuração</sub></p>
@@ -120,15 +121,17 @@ no claude.ai**. O clique direito abre um menu com as mesmas ações.
 📌 **Fixe os anéis na barra.** O Windows 11 não deixa um app se colocar na barra
 sozinho, então os anéis começam escondidos na setinha (^). Na primeira vez, o
 Breath mostra um aviso com o botão **Fixar agora**. Ele abre Configurações →
-Personalização → Barra de tarefas → **Outros ícones da bandeja**: ligue
+Personalização → Barra de tarefas → **Outros ícones da bandeja do sistema**
+(*Other system tray icons*): ligue
 **Breath · Sessão** e **Breath · Semana**. Se preferir, arraste os anéis da
 setinha para a barra. O item **Fixar na barra…** do menu abre a mesma tela.
 
 ⚠️ **O Breath não é assinado**, porque o certificado custa caro. Por isso:
 
-- O **Controle Inteligente de Aplicativos** (Smart App Control), quando está
+- O **Controle Inteligente de Aplicativos** (*Smart App Control*), quando está
   ligado, bloqueia o Breath. Ele vem desligado na maioria das máquinas. Confira em
-  Segurança do Windows → Controle de aplicativos e do navegador.
+  Segurança do Windows → Controle de aplicativos e do navegador (*App & browser
+  control*).
 - Se você baixar o instalador pelo navegador, o SmartScreen avisa que "o Windows
   protegeu o computador". Clique em **Mais informações** → **Executar assim
   mesmo**. Pelo `winget` esse aviso não aparece.

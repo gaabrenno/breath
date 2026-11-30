@@ -12,10 +12,10 @@ próximo item: quase todos são independentes.
 ## Antes de começar
 
 - **Windows 11** (build 22000 ou mais nova). O Windows 10 não é suportado.
-- **Controle Inteligente de Aplicativos (Smart App Control) desligado.** Ele
+- **Controle Inteligente de Aplicativos (*Smart App Control*) desligado.** Ele
   bloqueia apps sem assinatura, e o Breath não é assinado. Confira em Segurança do
-  Windows → Controle de aplicativos e do navegador → Controle Inteligente de
-  Aplicativos. Em várias versões do Windows 11, depois de desligado ele só volta
+  Windows (*Windows Security*) → Controle de aplicativos e do navegador (*App &
+  browser control*) → Controle Inteligente de Aplicativos. Em várias versões do Windows 11, depois de desligado ele só volta
   reinstalando o Windows. Se não quiser desligar na sua máquina, use uma máquina
   virtual.
 - **Claude Code instalado e logado** com assinatura Pro ou Max, para existir
@@ -112,13 +112,17 @@ Para testar os outros dois botões, apague `%LOCALAPPDATA%\Breath\prefs.json`
 - **Não mostrar de novo:** o toast some, e o `prefs.json` passa a ter
   `"pinNever": true`.
 
+Apagar o `prefs.json` também apaga o `autostartSet`, então o Breath volta a se
+colocar na inicialização do Windows, mesmo que você tenha desligado antes.
+
 ### 4. "Fixar agora" abre a tela certa
 
 **Como fazer:** no toast do item 3, clique em **Fixar agora**. Depois, teste
 também o clique direito num anel → **Fixar na barra…**.
 
 **O que deve acontecer:** nos dois casos abre Configurações → Personalização →
-Barra de tarefas. Em **Outros ícones da bandeja** existem os interruptores
+Barra de tarefas. Em **Outros ícones da bandeja do sistema** (*Other system tray
+icons*) existem os interruptores
 **Breath · Sessão** e **Breath · Semana**. Ligue os dois: os anéis passam a ficar
 sempre visíveis na barra, fora da área de ocultos.
 
@@ -345,7 +349,10 @@ reabrir o Breath.
 ### 16. Desinstalação
 
 **Como fazer:** Configurações → Aplicativos → Aplicativos instalados → Breath →
-**Desinstalar**. Depois:
+**Desinstalar**. O desinstalador do Tauri mostra uma caixa **Excluir dados do
+aplicativo** (*Delete the application data*), desmarcada por padrão; marcada, ela
+apaga `%LOCALAPPDATA%\io.github.gaabrenno.breath`. **Anote se você marcou ou
+não** (o texto exato em português pode variar um pouco). Depois:
 
 ```powershell
 Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Breath   # deve dar erro
@@ -362,8 +369,10 @@ Test-Path "$env:LOCALAPPDATA\io.github.gaabrenno.breath"
   `prefs.json`. O `state.json` **fica de propósito** (a última leitura), então a
   pasta pode continuar existindo só com ele.
 - **Anote** se a pasta `%LOCALAPPDATA%\io.github.gaabrenno.breath` (dados do
-  WebView2) continua lá. O instalador não a apaga hoje. Se ela sobrar, a
-  correção é incluí-la no `windows/src-tauri/nsis/hooks.nsh`.
+  WebView2) continua lá, junto com a resposta da caixa **Excluir dados do
+  aplicativo**. Com a caixa desmarcada, o esperado hoje é ela sobrar. Se a
+  decisão for apagá-la sempre, a correção vai no
+  `windows/src-tauri/nsis/hooks.nsh`.
 
 ## Conferências extras
 
@@ -414,7 +423,7 @@ Copie a tabela, preencha e guarde junto da issue ou do PR da validação.
 | 13 | Uma instância só | | |
 | 14 | Atualização: anéis continuam fixados e toast "atualizado" | | |
 | 15 | Escala de 150%: anéis nítidos | | |
-| 16 | Desinstalação limpa (anotar a pasta do WebView2) | | |
+| 16 | Desinstalação limpa (anotar a caixa "Excluir dados do aplicativo" e a pasta do WebView2) | | |
 | A | Contadores com o painel fechado | | |
 | B | Reinstalar por cima: inicialização desabilitada continua desabilitada? | | |
 | C | Botões do toast | | |
