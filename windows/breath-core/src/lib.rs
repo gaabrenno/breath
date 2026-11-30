@@ -5,3 +5,4 @@ pub mod data;
 pub mod http;
 pub mod logs;
 pub mod paths;
+pub mod ring;

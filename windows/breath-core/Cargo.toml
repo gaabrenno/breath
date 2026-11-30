@@ -3,12 +3,15 @@ name = "breath-core"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Lógica testável do Breath para Windows (caminhos, dados, logs, HTTP)"
+description = "Lógica testável do Breath para Windows (caminhos, dados, logs, HTTP, anéis)"
 
 [dependencies]
+ab_glyph = "0.2.32"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 serde = { version = "1", features = ["derive"] }
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
 
 [dev-dependencies]
+png = "0.18.1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt"] }
