@@ -1,0 +1,28 @@
+[package]
+name = "breath"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Breath para Windows: anéis de uso do Claude na bandeja"
+default-run = "Breath"
+
+[[bin]]
+name = "Breath"
+path = "src/main.rs"
+
+[lib]
+name = "breath_lib"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+breath-core = { path = "../breath-core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
+windows-sys = { version = "0.61", features = ["Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }

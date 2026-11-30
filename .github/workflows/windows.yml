@@ -1,0 +1,69 @@
+# Breath para Windows: testes do núcleo (Node), testes Rust e build do app Tauri.
+# A parte de release (instalador, updater e winget) entra depois.
+name: Windows
+
+on:
+  pull_request:
+    paths:
+      - "windows/**"
+      - "extension/lib/**"
+      - "linux/text.js"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/windows.yml"
+  push:
+    paths:
+      - "windows/**"
+      - "extension/lib/**"
+      - "linux/text.js"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+
+      - name: npm ci
+        working-directory: windows
+        run: npm ci
+
+      - name: Testes do núcleo (Node)
+        env:
+          TZ: America/Sao_Paulo
+        run: node tests/node-run.js
+
+      # O generate_context! do app lê windows/dist em tempo de compilação.
+      - name: Monta a UI
+        working-directory: windows
+        run: npm run build:ui
+
+      - name: Testes Rust
+        working-directory: windows
+        run: cargo test --workspace
+
+      - name: Build do app
+        working-directory: windows
+        run: npx tauri build --no-bundle

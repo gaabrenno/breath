@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Janela do painel: eventos do Rust (menu-refresh, panel-shown) e comandos do app.",
+  "windows": ["panel"],
+  "permissions": ["core:default"]
+}

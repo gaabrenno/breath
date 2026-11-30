@@ -1,0 +1,272 @@
+//! Os dois anéis na bandeja, o menu nativo e a janela do painel.
+
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use breath_core::place::{panel_position, Rect as PlaceRect};
+use breath_core::ring::{render_ring, RingSpec};
+use serde::Deserialize;
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent,
+};
+
+use crate::lock;
+
+/// Ids dos ícones, nesta ordem de criação: o Windows guarda a escolha de
+/// "fixado" por executável + id do ícone, então a ordem nunca muda.
+pub const RING_IDS: [&str; 2] = ["session", "weekly"];
+pub const PANEL: &str = "panel";
+pub const PANEL_WIDTH: f64 = 360.0;
+/// Um clique no anel logo depois de o painel fechar por perda de foco é o
+/// mesmo clique que tirou o foco: fecha, não reabre.
+const REOPEN_GUARD: Duration = Duration::from_millis(500);
+/// Cinza de "sem dados" (`COLORS.gray` de thresholds.js).
+const GRAY: &str = "#888888";
+
+#[derive(Debug, Deserialize)]
+pub struct MenuLabels {
+    pub refresh: String,
+    pub usage: String,
+    pub pin: String,
+    pub quit: String,
+    pub session: String,
+    pub weekly: String,
+}
+
+/// `RingSpec` + tooltip, como sai de `ringsPayload` (rings.js).
+#[derive(Debug, Deserialize)]
+pub struct RingPayload {
+    #[serde(flatten)]
+    pub spec: RingSpec,
+    pub tooltip: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RingsPayload {
+    pub session: RingPayload,
+    pub weekly: RingPayload,
+}
+
+#[derive(Default)]
+pub struct PanelState {
+    /// Quando o painel fechou por perda de foco.
+    hidden_at: Mutex<Option<Instant>>,
+    /// Retângulo (físico) do último anel clicado, para reposicionar ao redimensionar.
+    anchor: Mutex<Option<PlaceRect>>,
+    /// Altura lógica do conteúdo, informada pelo JS.
+    height: Mutex<Option<f64>>,
+}
+
+/// Lado do ícone pequeno da bandeja no DPI do sistema (16 px a 100%, 24 a 150%…).
+#[cfg(windows)]
+fn icon_size() -> u32 {
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SM_CXSMICON;
+    // SAFETY: funções sem ponteiros; só leem métricas do sistema.
+    let px = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) };
+    if px > 0 {
+        px as u32
+    } else {
+        32
+    }
+}
+
+#[cfg(not(windows))]
+fn icon_size() -> u32 {
+    32
+}
+
+fn ring_image(spec: &RingSpec) -> Image<'static> {
+    let size = icon_size();
+    Image::new_owned(render_ring(spec, size), size, size)
+}
+
+fn build_menu(app: &AppHandle, labels: &MenuLabels) -> tauri::Result<Menu<tauri::Wry>> {
+    Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "refresh", &labels.refresh, true, None::<&str>)?,
+            &MenuItem::with_id(app, "usage", &labels.usage, true, None::<&str>)?,
+            &MenuItem::with_id(app, "pin", &labels.pin, true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "quit", &labels.quit, true, None::<&str>)?,
+        ],
+    )
+}
+
+/// Cria os dois anéis (cinza, "sem dados") com o mesmo menu. Idempotente: um
+/// reload da WebView não duplica os ícones.
+pub fn init(app: &AppHandle, labels: &MenuLabels) -> tauri::Result<()> {
+    let tooltips = [&labels.session, &labels.weekly];
+    let empty = RingSpec {
+        pct: None,
+        color: GRAY.into(),
+        approx: false,
+    };
+    for (id, tooltip) in RING_IDS.into_iter().zip(tooltips) {
+        if app.tray_by_id(id).is_some() {
+            continue;
+        }
+        TrayIconBuilder::with_id(id)
+            .icon(ring_image(&empty))
+            .tooltip(tooltip)
+            .menu(&build_menu(app, labels)?)
+            .show_menu_on_left_click(false)
+            .on_tray_icon_event(on_tray_event)
+            .build(app)?;
+    }
+    Ok(())
+}
+
+pub fn set_rings(app: &AppHandle, payload: &RingsPayload) -> tauri::Result<()> {
+    for (id, ring) in RING_IDS
+        .into_iter()
+        .zip([&payload.session, &payload.weekly])
+    {
+        if let Some(tray) = app.tray_by_id(id) {
+            tray.set_icon(Some(ring_image(&ring.spec)))?;
+            tray.set_tooltip(Some(&ring.tooltip))?;
+        }
+    }
+    Ok(())
+}
+
+pub fn on_menu_event(app: &AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        "refresh" => {
+            let _ = app.emit("menu-refresh", ());
+        }
+        "usage" => {
+            let _ = crate::commands::open_usage(app.clone());
+        }
+        "pin" => {
+            let _ = app.emit("menu-pin", ());
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
+fn on_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
+    if let TrayIconEvent::Click {
+        rect,
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    {
+        let app = tray.app_handle();
+        let pos = rect.position.to_physical::<i32>(1.0);
+        let size = rect.size.to_physical::<i32>(1.0);
+        toggle_panel(
+            app,
+            PlaceRect {
+                x: pos.x,
+                y: pos.y,
+                w: size.width,
+                h: size.height,
+            },
+        );
+    }
+}
+
+fn panel(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(PANEL)
+}
+
+fn toggle_panel(app: &AppHandle, icon: PlaceRect) {
+    let Some(win) = panel(app) else { return };
+    if win.is_visible().unwrap_or(false) {
+        hide_panel(app);
+        return;
+    }
+    let state = app.state::<PanelState>();
+    if lock(&state.hidden_at).is_some_and(|t| t.elapsed() < REOPEN_GUARD) {
+        return;
+    }
+    *lock(&state.anchor) = Some(icon);
+    if let Err(e) = place(app, &win) {
+        eprintln!("breath: posicionar o painel: {e}");
+    }
+    let _ = win.show();
+    let _ = win.set_focus();
+    let _ = app.emit("panel-shown", ());
+}
+
+/// Põe o painel perto do anel, dentro da área de trabalho do monitor do anel.
+fn place(app: &AppHandle, win: &WebviewWindow) -> tauri::Result<()> {
+    let state = app.state::<PanelState>();
+    let Some(icon) = *lock(&state.anchor) else {
+        return Ok(());
+    };
+    let monitor = match app.monitor_from_point(icon.x as f64, icon.y as f64)? {
+        Some(m) => Some(m),
+        None => app.primary_monitor()?,
+    };
+    let Some(monitor) = monitor else {
+        return Ok(());
+    };
+    let scale = monitor.scale_factor();
+    let height = lock(&state.height).unwrap_or_else(|| {
+        win.outer_size()
+            .map(|s| s.height as f64 / scale)
+            .unwrap_or(240.0)
+    });
+    let area = monitor.work_area();
+    let work = PlaceRect {
+        x: area.position.x,
+        y: area.position.y,
+        w: area.size.width as i32,
+        h: area.size.height as i32,
+    };
+    let pw = (PANEL_WIDTH * scale).round() as i32;
+    let ph = (height * scale).round() as i32;
+    let (x, y) = panel_position(icon, pw, ph, work);
+    win.set_position(PhysicalPosition::new(x, y))?;
+    win.set_size(LogicalSize::new(PANEL_WIDTH, height))?;
+    Ok(())
+}
+
+pub fn panel_resize(app: &AppHandle, height: f64) -> tauri::Result<()> {
+    if !height.is_finite() || height <= 0.0 {
+        return Ok(());
+    }
+    let height = height.min(2000.0);
+    *lock(&app.state::<PanelState>().height) = Some(height);
+    let Some(win) = panel(app) else { return Ok(()) };
+    if win.is_visible().unwrap_or(false) {
+        place(app, &win)
+    } else {
+        win.set_size(LogicalSize::new(PANEL_WIDTH, height))
+    }
+}
+
+pub fn hide_panel(app: &AppHandle) {
+    if let Some(win) = panel(app) {
+        let _ = win.hide();
+    }
+}
+
+/// O painel some ao perder o foco; fechar (Alt+F4) só esconde, porque a
+/// WebView dele é onde o runtime roda.
+pub fn setup_panel(app: &AppHandle) {
+    let Some(win) = panel(app) else { return };
+    let handle = app.clone();
+    win.on_window_event(move |event| match event {
+        WindowEvent::Focused(false) => {
+            let Some(w) = panel(&handle) else { return };
+            if w.is_visible().unwrap_or(false) {
+                let _ = w.hide();
+                *lock(&handle.state::<PanelState>().hidden_at) = Some(Instant::now());
+            }
+        }
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            hide_panel(&handle);
+        }
+        _ => {}
+    });
+}
