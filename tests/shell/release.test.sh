@@ -93,3 +93,27 @@ test_release_gh_failure_keeps_tag() {
     remote_tags | grep -qx v1.2.3 || fail "tag não chegou ao remoto"
     assert_contains "$HOME/out.txt" "gh release create v1.2.3"
 }
+
+test_release_bumps_windows_versions() {
+    setup_release v1.0.0
+    add_notes 1.2.3
+    release 1.2.3 || { cat "$HOME/out.txt"; fail "saída != 0"; }
+    assert_contains "$WORK/windows/src-tauri/tauri.conf.json" '"version": "1.2.3"'
+    # Só o version do [package]; as dependências ficam como estão.
+    assert_eq "$(sed -n '/^\[package\]/,/^\[/{/^version = /p}' "$WORK/windows/src-tauri/Cargo.toml")" 'version = "1.2.3"'
+    assert_contains "$WORK/windows/src-tauri/Cargo.toml" 'tauri-build = { version = "2"'
+    assert_eq "$(grep -A1 '^name = "breath"$' "$WORK/windows/Cargo.lock" | tail -n 1)" 'version = "1.2.3"'
+    assert_eq "$(grep -A1 '^name = "breath-core"$' "$WORK/windows/Cargo.lock" | tail -n 1)" 'version = "0.1.0"'
+    local files; files=$(git --git-dir="$REMOTE" show --name-only --format= main)
+    for f in extension/metadata.json windows/src-tauri/tauri.conf.json windows/src-tauri/Cargo.toml windows/Cargo.lock; do
+        printf '%s\n' "$files" | grep -qx "$f" || fail "$f fora do commit release: v1.2.3 ($files)"
+    done
+    assert_eq "$(git --git-dir="$REMOTE" log -1 --format=%s main)" "release: v1.2.3"
+}
+test_release_commit_failure_restores_files() {
+    setup_release
+    add_notes 1.0.0
+    printf '#!/bin/sh\nexit 1\n' > "$WORK/.git/hooks/pre-commit"; chmod +x "$WORK/.git/hooks/pre-commit"
+    release 1.0.0 && fail "deveria falhar"
+    assert_eq "$(git -C "$WORK" status --porcelain)" ""
+}

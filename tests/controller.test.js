@@ -1,12 +1,9 @@
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import {assertEq, assert, assertClose} from './assert.js';
+import {fixtureText} from './fixture.js';
 import {Controller} from '../extension/lib/controller.js';
-import {ApiError} from '../extension/lib/api.js';
+import {ApiError} from '../extension/lib/errors.js';
 
-const dir = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
-const [, bytes] = Gio.File.new_for_path(`${dir}/fixtures/usage-pro.json`).load_contents(null);
-const usageJson = () => JSON.parse(new TextDecoder().decode(bytes));
+const usageJson = () => JSON.parse(fixtureText('usage-pro.json'));
 
 const TOKEN = 'sk-ant-oat-SECRET-123';
 const NOW = Date.parse('2026-11-25T20:00:00Z');

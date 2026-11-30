@@ -1,1 +1,5 @@
 .superpowers/
+node_modules/
+windows/target/
+windows/dist/
+windows/src-tauri/gen/

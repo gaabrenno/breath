@@ -5,7 +5,7 @@
 <h1 align="center">Breath</h1>
 
 <p align="center">
-  <strong>Saiba quanto fôlego ainda resta no seu Claude, direto na barra do seu Linux.</strong><br>
+  <strong>Saiba quanto fôlego ainda resta no seu Claude, direto na barra do Linux ou do Windows.</strong><br>
   Os limites da sessão de 5h e da semana, sempre à vista, com aviso antes de acabar.
 </p>
 
@@ -17,7 +17,13 @@
 curl -fsSL https://raw.githubusercontent.com/gaabrenno/breath/main/install.sh | bash
 ```
 
-<p align="center"><sub>Linux (GNOME, KDE, XFCE, Cinnamon…) · Claude Code com assinatura Pro ou Max · sem login, sem configuração</sub></p>
+```powershell
+# Windows 11: a entrada no winget ainda não está no ar; até lá, use o instalador das Releases (veja "No Windows")
+winget install gaabrenno.Breath
+# Depois, abra o Breath uma vez pelo menu Iniciar
+```
+
+<p align="center"><sub>Linux (GNOME, KDE, XFCE, Cinnamon…) · Windows 11 · Claude Code com assinatura Pro ou Max · sem login, sem configuração</sub></p>
 
 <p align="center"><a href="https://gaabrenno.github.io/breath/"><strong>gaabrenno.github.io/breath</strong></a></p>
 
@@ -49,8 +55,9 @@ O instalador descobre o seu ambiente e instala o que cabe nele:
 | GNOME 45 a 50 | Os anéis na barra superior (extensão do GNOME) |
 | KDE Plasma, XFCE, Cinnamon, MATE, Budgie, GNOME mais antigo | Dois ícones na bandeja, um por anel |
 | Hyprland, Sway, i3 e afins | O comando `breath`, para a sua barra de status |
+| Windows 11 | Dois anéis na bandeja da barra de tarefas (app próprio, instalado pelo `winget`; veja [No Windows](#no-windows)) |
 
-O comando `breath` vem em todos os modos. Para escolher o modo na mão:
+No Linux, o comando `breath` vem em todos os modos. Para escolher o modo na mão:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/gaabrenno/breath/main/install.sh | bash -s -- --tray   # ou --gnome, --cli
@@ -93,6 +100,54 @@ para abrir o painel de detalhes, no mesmo visual da extensão (ritmo, barras,
 horários de reset e os botões **Atualizar agora** e **Abrir uso no claude.ai**).
 No KDE, o painel abre junto do mouse. O clique direito abre um menu com as
 mesmas ações. O painel usa o GTK4, que quase toda distro já traz.
+
+### No Windows
+
+> [!NOTE]
+> A entrada no winget ainda está sendo publicada. Até lá, o
+> `winget install gaabrenno.Breath` não encontra o Breath. Use o instalador
+> `Breath_X.Y.Z_x64-setup.exe` das [Releases](https://github.com/gaabrenno/breath/releases).
+
+```powershell
+winget install gaabrenno.Breath
+```
+
+Só Windows 11. A instalação é por usuário, em `%LOCALAPPDATA%\Breath`, sem pedir
+administrador.
+
+**Depois do `winget install`, abra o Breath uma vez pelo menu Iniciar.** O
+`winget` instala em silêncio e não abre o app. É essa primeira abertura que liga
+o início com o Windows e mostra o aviso para fixar os anéis. Daí em diante, ele
+abre sozinho com o Windows.
+
+O Breath aparece como dois anéis na bandeja, um por limite. **Clique** em um deles
+para abrir o painel de detalhes, com os botões **Atualizar agora** e **Abrir uso
+no claude.ai**. O clique direito abre um menu com as mesmas ações.
+
+📌 **Fixe os anéis na barra.** O Windows 11 não deixa um app se colocar na barra
+sozinho, então os anéis começam escondidos na setinha (^). Na primeira vez, o
+Breath mostra um aviso com o botão **Fixar agora**. Ele abre Configurações →
+Personalização → Barra de tarefas → **Outros ícones da bandeja do sistema**
+(*Other system tray icons*): ligue
+**Breath · Sessão** e **Breath · Semana**. Se preferir, arraste os anéis da
+setinha para a barra. O item **Fixar na barra…** do menu abre a mesma tela.
+
+⚠️ **O Breath não é assinado**, porque o certificado custa caro. Por isso:
+
+- O **Controle Inteligente de Aplicativos** (*Smart App Control*), quando está
+  ligado, bloqueia o Breath. Ele vem desligado na maioria das máquinas. Confira em
+  Segurança do Windows → Controle de aplicativos e do navegador (*App & browser
+  control*).
+- Se você baixar o instalador pelo navegador, o SmartScreen avisa que "o Windows
+  protegeu o computador". Clique em **Mais informações** → **Executar assim
+  mesmo**. Pelo `winget` esse aviso não aparece.
+
+🔄 **Atualizações.** O Breath procura uma versão nova ao abrir e a cada 6 horas,
+instala sozinho e avisa: *"Breath atualizado para a versão X.Y.Z"*. A
+atualização automática ainda está sendo ligada: enquanto isso, rode
+`winget upgrade gaabrenno.Breath` ou instale o instalador novo por cima. Depois
+do `winget upgrade`, abra o Breath de novo pelo menu Iniciar: a atualização pelo
+`winget` fecha o app e não o reabre.
 
 ### Comando `breath`
 
@@ -190,7 +245,7 @@ Claude Code de novo, os números oficiais voltam.
 Só a consulta de uso, que vai direto para `api.anthropic.com`. O Breath nunca
 registra o token em logs e não segue redirecionamentos, então o token não tem
 como ir parar em outro lugar. Tudo o que ele guarda fica em
-`~/.cache/breath/state.json`.
+`~/.cache/breath/state.json` (no Windows, em `%LOCALAPPDATA%\Breath\state.json`).
 
 > O endpoint de uso não é documentado pela Anthropic e pode mudar sem aviso.
 > Se isso acontecer, o Breath passa para o modo de estimativa até ganhar uma
@@ -251,6 +306,10 @@ curl -fsSL https://raw.githubusercontent.com/gaabrenno/breath/main/uninstall.sh 
 
 O desinstalador remove a extensão, as atualizações automáticas e os arquivos do
 Breath. Ele não toca no seu login do Claude Code.
+
+No Windows, use `winget uninstall gaabrenno.Breath` ou Configurações →
+Aplicativos → Aplicativos instalados → Breath → **Desinstalar**. Os anéis e a
+entrada de inicialização saem junto.
 </details>
 
 ## Instalação
@@ -263,6 +322,8 @@ Antes de mexer em qualquer coisa, o instalador confere se você tem `git`, o
 Claude Code logado e, fora do GNOME, o `gjs`, e explica o que falta, se for o
 caso. Na bandeja, os ícones aparecem na hora. No GNOME, **encerre a sessão e
 entre de novo** para os anéis aparecerem na barra.
+
+No Windows 11, use `winget install gaabrenno.Breath` (veja [No Windows](#no-windows)).
 
 ---
 
@@ -317,6 +378,14 @@ a tag `v1.2.0`, envia e cria a Release no GitHub com as notas. A seção
 podem ser alteradas nem apagadas, então, para corrigir um problema, publique
 uma versão nova.
 
+### Windows
+
+O app do Windows fica em `windows/` e usa o mesmo núcleo de `extension/lib/`.
+Os testes do núcleo também rodam em Node (`TZ=America/Sao_Paulo node tests/node-run.js`),
+e o CI (`.github/workflows/windows.yml`) compila e testa num Windows do GitHub.
+Como ligar a publicação: [`docs/windows-publicacao.md`](docs/windows-publicacao.md).
+Como validar numa máquina real: [`docs/windows-validacao.md`](docs/windows-validacao.md).
+
 ### Estrutura
 
 | Caminho | O que contém |
@@ -329,9 +398,10 @@ uma versão nova.
 | `install.sh`, `uninstall.sh` | Instalador e desinstalador de um comando |
 | `scripts/` | Atualizador, publicação de versões, `dev-link` e teste da API |
 | `systemd/` | Timer de atualização automática |
+| `windows/` | App do Windows (Tauri 2): bandeja, painel, toasts, instalador e atualizador |
 | `tests/` | Testes em GJS e em shell, sem dependências externas |
 | `docs/` | Design, planos de implementação e imagens |
 
 </details>
 
-<p align="center"><sub>Projeto independente, sem vínculo com a Anthropic. Claude é uma marca da Anthropic.</sub></p>
+<p align="center"><sub>Licença <a href="LICENSE">MIT</a>. Projeto independente, sem vínculo com a Anthropic. Claude é uma marca da Anthropic.</sub></p>

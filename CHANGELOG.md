@@ -4,6 +4,22 @@ Cada versão tem uma seção `## vX.Y.Z (data)` com `### Novidades` (algo novo) 
 `### Correções` (ajustes no que já existia). O `scripts/release.sh` exige a seção
 da versão e a publica como Release no GitHub, que aparece no site.
 
+O que ainda não saiu fica em `## Não publicado`. Na hora de publicar, troque esse
+título por `## vX.Y.Z (data)`: o `scripts/release.sh` só lê as seções `## v…`.
+
+## Não publicado
+
+### Novidades
+
+- O Breath chega ao **Windows 11**: dois anéis na bandeja da barra de tarefas,
+  com a mesma lógica de cores, estimativa e aviso de ritmo do Linux.
+  - O clique abre o painel de detalhes, com **Atualizar agora** e **Abrir uso no
+    claude.ai**; o clique direito abre o menu.
+  - Aviso aos 90% e um convite para fixar os anéis na barra.
+  - Abre junto com o Windows e se atualiza sozinho.
+  - Instalação por usuário, sem administrador: `winget install gaabrenno.Breath`
+    (depois da primeira entrada no winget) ou o instalador da Release.
+
 ## v1.1.1 (2026-11-26)
 
 ### Correções

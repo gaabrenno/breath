@@ -1,0 +1,266 @@
+# Breath para Windows.
+# - PR/push: testes do núcleo (Node), testes Rust, build do app e do instalador
+#   NSIS, e o ciclo instalar/desinstalar (job test, sem chave nenhuma).
+# - Release publicada (scripts/release.sh): compila com os artefatos do updater
+#   assinados e anexa Breath_<ver>_x64-setup.exe, .sig e latest.json à mesma
+#   release (job release); depois abre o PR no winget (job winget).
+# Ligar: veja docs/windows-publicacao.md (variáveis WINDOWS_RELEASE_ENABLED e
+# WINGET_ENABLED, secrets TAURI_SIGNING_PRIVATE_KEY[_PASSWORD] e WINGET_TOKEN).
+name: Windows
+
+on:
+  pull_request:
+    paths:
+      - "windows/**"
+      - "extension/lib/**"
+      - "linux/text.js"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/windows.yml"
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "extension/lib/**"
+      - "linux/text.js"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/windows.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name != 'release'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+
+      - name: npm ci
+        working-directory: windows
+        run: npm ci
+
+      - name: Testes do núcleo (Node)
+        env:
+          TZ: America/Sao_Paulo
+        run: node tests/node-run.js
+
+      # O generate_context! do app lê windows/dist em tempo de compilação.
+      - name: Monta a UI
+        working-directory: windows
+        run: npm run build:ui
+
+      - name: Testes Rust
+        working-directory: windows
+        run: cargo test --workspace
+
+      # Instalador NSIS sem assinatura do updater (o PR não tem chave nenhuma).
+      - name: Build do app e do instalador
+        working-directory: windows
+        run: npx tauri build --bundles nsis
+
+      # O instalador do PR, para a validação manual numa máquina Windows 11
+      # (docs/windows-validacao.md) antes de qualquer release.
+      - name: Guarda o instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Breath-setup-windows
+          path: windows/target/release/bundle/nsis/Breath_*_x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # Instala em silêncio, liga o autostart pela flag de teste, desinstala em
+      # silêncio e confere que a desinstalação limpou Run\Breath, prefs.json e a
+      # pasta da WebView2 (io.github.gaabrenno.breath) e manteve o state.json.
+      - name: Instalar, autostart e desinstalar
+        working-directory: windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($msg) { Write-Host "::error::$msg"; exit 1 }
+
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+          $dir = Join-Path $env:LOCALAPPDATA 'Breath'
+          $exe = Join-Path $dir 'Breath.exe'
+          $uninstaller = Join-Path $dir 'uninstall.exe'
+          $webviewDir = Join-Path $env:LOCALAPPDATA 'io.github.gaabrenno.breath'
+          function RunValue { (Get-ItemProperty -Path $runKey -Name 'Breath' -ErrorAction SilentlyContinue).Breath }
+
+          $setup = Get-ChildItem 'target\release\bundle\nsis\*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { Fail 'instalador NSIS não encontrado em target\release\bundle\nsis' }
+          Write-Host "Instalador: $($setup.FullName)"
+          if (RunValue) { Fail 'Run\Breath já existe antes da instalação' }
+
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "instalador saiu com $($p.ExitCode)" }
+          if (-not (Test-Path $exe)) { Fail "Breath.exe não instalado em $exe" }
+          if (-not (Test-Path $uninstaller)) { Fail "desinstalador não encontrado em $uninstaller" }
+          if (RunValue) { Fail 'o instalador não deve criar Run\Breath sozinho' }
+
+          $p = Start-Process -FilePath $exe -ArgumentList '--autostart-selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "Breath.exe --autostart-selftest saiu com $($p.ExitCode)" }
+          $value = RunValue
+          if (-not $value) { Fail 'Run\Breath ausente depois de --autostart-selftest' }
+          if ($value -ne "`"$exe`"") { Fail "Run\Breath = $value; esperado `"$exe`"" }
+          Write-Host "Run\Breath = $value"
+          if (Get-Process -Name 'Breath' -ErrorAction SilentlyContinue) { Fail 'o selftest deixou um Breath.exe rodando' }
+
+          # Dados que o app teria gravado; o desligar do Gerenciador de Tarefas.
+          Set-Content -Path (Join-Path $dir 'prefs.json') -Value '{"autostartSet":true}' -NoNewline
+          Set-Content -Path (Join-Path $dir 'state.json') -Value '{}' -NoNewline
+          New-Item -ItemType Directory -Path (Join-Path $webviewDir 'EBWebView') -Force | Out-Null
+          Set-Content -Path (Join-Path $webviewDir 'EBWebView\Local State') -Value '{}' -NoNewline
+          New-Item -Path $approvedKey -Force | Out-Null
+          New-ItemProperty -Path $approvedKey -Name 'Breath' -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+
+          # O desinstalador NSIS se copia para %TEMP% e o processo original sai
+          # logo: espera o Breath.exe e o próprio uninstall.exe sumirem.
+          $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "desinstalador saiu com $($p.ExitCode)" }
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Test-Path $exe) -or (Test-Path $uninstaller)) {
+            if ((Get-Date) -gt $deadline) { Fail 'desinstalação não terminou em 120 s' }
+            Start-Sleep -Seconds 1
+          }
+          # O hook roda depois de apagar os arquivos; dá um respiro para ele.
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((RunValue) -or (Test-Path (Join-Path $dir 'prefs.json')) -or (Test-Path $webviewDir)) {
+            if ((Get-Date) -gt $deadline) { break }
+            Start-Sleep -Seconds 1
+          }
+
+          if (RunValue) { Fail 'Run\Breath continua depois da desinstalação' }
+          if (Test-Path (Join-Path $dir 'prefs.json')) { Fail 'prefs.json continua depois da desinstalação' }
+          if (Test-Path $webviewDir) { Fail "dados da WebView2 continuam em $webviewDir depois da desinstalação" }
+          if (-not (Test-Path (Join-Path $dir 'state.json'))) { Fail 'state.json sumiu (deveria ficar)' }
+          if ((Get-ItemProperty -Path $approvedKey -Name 'Breath' -ErrorAction SilentlyContinue)) { Fail 'StartupApproved\Run\Breath continua depois da desinstalação' }
+          Write-Host 'OK: instalar, autostart e desinstalar limpo'
+
+  # Anexa o instalador, a assinatura do updater e o latest.json à release que o
+  # scripts/release.sh já criou (nunca cria outra). Desligado até o mantenedor
+  # pôr a chave (vars.WINDOWS_RELEASE_ENABLED), para a release do Linux não ficar
+  # vermelha antes disso.
+  release:
+    if: github.event_name == 'release' && vars.WINDOWS_RELEASE_ENABLED == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Confere chave, secret e versão
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          conf=windows/src-tauri/tauri.conf.json
+          pubkey=$(node -p "require('./$conf').plugins.updater.pubkey")
+          if [ -z "$pubkey" ] || [ "$pubkey" = REPLACE_WITH_UPDATER_PUBKEY ]; then
+            echo "::error::A chave pública do updater ainda é o modelo em $conf. Veja docs/windows-publicacao.md."
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::O secret TAURI_SIGNING_PRIVATE_KEY está vazio. Veja docs/windows-publicacao.md."
+            exit 1
+          fi
+          version=$(node -p "require('./$conf').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::A tag $TAG não bate com a versão $version do $conf (use scripts/release.sh)."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+
+      - name: npm ci
+        working-directory: windows
+        run: npm ci
+
+      # tauri.release.conf.json liga createUpdaterArtifacts só aqui: o PR
+      # continua sem chave.
+      # Ações de terceiros com secrets: presas pelo SHA do commit (a tag no comentário).
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: windows
+          tagName: ${{ github.event.release.tag_name }}
+          releaseId: ${{ github.event.release.id }}
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --bundles nsis --config src-tauri/tauri.release.conf.json
+
+      # O latest.json precisa apontar para o setup.exe desta release; senão as
+      # instalações não acham a atualização.
+      - name: Confere os arquivos da release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($msg) { Write-Host "::error::$msg"; exit 1 }
+          $setup = "Breath_$($env:VERSION)_x64-setup.exe"
+          $names = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) { Fail "não consegui listar os arquivos da release $env:TAG" }
+          foreach ($n in @($setup, "$setup.sig", 'latest.json')) {
+            if ($names -notcontains $n) { Fail "falta $n na release $env:TAG (tem: $($names -join ', '))" }
+          }
+          $dir = Join-Path $env:RUNNER_TEMP 'latest'
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern latest.json --dir $dir --clobber
+          if ($LASTEXITCODE -ne 0) { Fail 'não consegui baixar o latest.json' }
+          $json = Get-Content (Join-Path $dir 'latest.json') -Raw | ConvertFrom-Json
+          $want = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$($env:TAG)/$setup"
+          if ($json.version -ne $env:VERSION) { Fail "latest.json tem version $($json.version); esperado $env:VERSION" }
+          $win = $json.platforms.'windows-x86_64'
+          if (-not $win) { Fail 'latest.json sem platforms.windows-x86_64' }
+          if ($win.url -ne $want) { Fail "latest.json aponta para $($win.url); esperado $want" }
+          if (-not $win.signature) { Fail 'latest.json sem assinatura' }
+          Write-Host "OK: $setup, $setup.sig e latest.json ($want)"
+
+  # Abre o PR da nova versão no winget-pkgs. Só depois da 1ª submissão manual
+  # (docs/windows-publicacao.md) e com vars.WINGET_ENABLED == 'true'.
+  winget:
+    needs: release
+    if: vars.WINGET_ENABLED == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: gaabrenno.Breath
+          installers-regex: '_x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

@@ -2,8 +2,12 @@ import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 import {assertEq, assert, assertRejects} from './assert.js';
 import {fetchUsage, ApiError} from '../extension/lib/api.js';
+import {ApiError as PureApiError} from '../extension/lib/errors.js';
 
 export default {
+    'ApiError reexportado de errors.js': () => {
+        assert(ApiError === PureApiError);
+    },
     'não segue redirect (o token não sai do host)': async () => {
         let leakedAuth = null;
         const target = new Soup.Server({});

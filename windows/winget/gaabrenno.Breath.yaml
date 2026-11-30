@@ -1,0 +1,54 @@
+# Modelo de referência do manifesto do Breath no winget. Nenhum script lê este
+# arquivo. O winget-pkgs exige o formato de vários arquivos, um por documento
+# abaixo (separados por ---), em manifests/g/gaabrenno/Breath/<versão>/. Use-o
+# para conferir o que o `wingetcreate new`/`komac new` gera na 1ª submissão
+# (docs/windows-publicacao.md). Nas versões seguintes, o job `winget` copia o
+# manifesto aceito e troca só versão, URL e SHA256.
+#
+# Os moderadores esperam en-US como DefaultLocale; o pt-BR entra como locale extra.
+# Licença: MIT (arquivo LICENSE na raiz do repositório).
+
+# gaabrenno.Breath.yaml
+PackageIdentifier: gaabrenno.Breath
+PackageVersion: 0.1.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
+---
+# gaabrenno.Breath.installer.yaml
+PackageIdentifier: gaabrenno.Breath
+PackageVersion: 0.1.0
+InstallerType: nullsoft
+Scope: user
+MinimumOSVersion: 10.0.22000.0
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/gaabrenno/breath/releases/download/v0.1.0/Breath_0.1.0_x64-setup.exe
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.6.0
+---
+# gaabrenno.Breath.locale.en-US.yaml
+PackageIdentifier: gaabrenno.Breath
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: gaabrenno
+PublisherUrl: https://github.com/gaabrenno
+PackageName: Breath
+PackageUrl: https://gaabrenno.github.io/breath/
+License: MIT
+LicenseUrl: https://github.com/gaabrenno/breath/blob/main/LICENSE
+ShortDescription: Shows in the Windows tray how much of your Claude usage limits is left (5-hour session and week).
+Moniker: breath
+Tags: [claude, anthropic, tray, usage]
+ReleaseNotesUrl: https://github.com/gaabrenno/breath/releases
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
+---
+# gaabrenno.Breath.locale.pt-BR.yaml
+PackageIdentifier: gaabrenno.Breath
+PackageVersion: 0.1.0
+PackageLocale: pt-BR
+ShortDescription: Mostra na bandeja do Windows quanto ainda resta dos limites de uso do Claude (sessão de 5h e semana).
+ManifestType: locale
+ManifestVersion: 1.6.0

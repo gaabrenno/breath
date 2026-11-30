@@ -1,11 +1,8 @@
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import {assertEq, assert} from './assert.js';
+import {fixtureText} from './fixture.js';
 import {parseUsage} from '../extension/lib/usage.js';
 
-const dir = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
-const [, bytes] = Gio.File.new_for_path(`${dir}/fixtures/usage-pro.json`).load_contents(null);
-const fixture = () => JSON.parse(new TextDecoder().decode(bytes));
+const fixture = () => JSON.parse(fixtureText('usage-pro.json'));
 
 export default {
     'usage pro': () => {

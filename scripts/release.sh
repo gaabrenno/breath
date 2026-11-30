@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publica uma versão do Breath: scripts/release.sh X.Y.Z
-# Atualiza version-name, faz o commit, cria a tag anotada vX.Y.Z e envia.
+# Atualiza version-name (e a versão do app do Windows), faz o commit, cria a tag anotada vX.Y.Z e envia.
 # Todas as instalações recebem a versão na próxima checagem (até 1h).
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -32,11 +32,22 @@ echo "Rodando os testes..."
 bash -c "${BREATH_TEST_CMD:-TZ=America/Sao_Paulo gjs -m tests/run.js && bash tests/shell/run.sh}" >/dev/null 2>&1 ||
     die "os testes falharam; nada foi publicado."
 
+# A mesma versão no app do Windows: "version" do tauri.conf.json, o version do
+# [package] do Cargo.toml (não o das dependências) e o pacote breath no Cargo.lock.
+bumped=(extension/metadata.json windows/src-tauri/tauri.conf.json windows/src-tauri/Cargo.toml windows/Cargo.lock)
+undo() { git checkout -q -- "${bumped[@]}"; die "$@"; }
 sed -i -E "s/(\"version-name\": *\")[^\"]*\"/\1$ver\"/" extension/metadata.json
-grep -q "\"version-name\": \"$ver\"" extension/metadata.json || die "não consegui gravar version-name."
+grep -q "\"version-name\": \"$ver\"" extension/metadata.json || undo "não consegui gravar version-name."
+sed -i -E "s/^(  \"version\": *\")[^\"]*\"/\1$ver\"/" windows/src-tauri/tauri.conf.json
+grep -q "^  \"version\": \"$ver\"" windows/src-tauri/tauri.conf.json || undo "não consegui gravar a versão no tauri.conf.json."
+sed -i -E "/^\[package\]/,/^\[/ s/^version = \"[^\"]*\"/version = \"$ver\"/" windows/src-tauri/Cargo.toml
+[ "$(sed -n '/^\[package\]/,/^\[/{/^version = /p}' windows/src-tauri/Cargo.toml)" = "version = \"$ver\"" ] ||
+    undo "não consegui gravar a versão no Cargo.toml."
+sed -i -E "/^name = \"breath\"\$/{n;s/^version = \"[^\"]*\"/version = \"$ver\"/}" windows/Cargo.lock
+[ "$(grep -A1 '^name = "breath"$' windows/Cargo.lock | tail -n 1)" = "version = \"$ver\"" ] ||
+    undo "não consegui gravar a versão no Cargo.lock."
 if ! git commit -qam "release: $tag"; then
-    git checkout -q -- extension/metadata.json
-    die "o commit falhou; nada foi publicado."
+    undo "o commit falhou; nada foi publicado."
 fi
 git tag -a "$tag" -m "Breath $tag" || die "não consegui criar a tag; desfaça com: git reset --hard HEAD~1"
 git push -q --atomic origin main "$tag" || die "push falhou; desfaça com: git tag -d $tag && git reset --hard HEAD~1"
