@@ -143,11 +143,9 @@ setinha para a barra. O item **Fixar na barra…** do menu abre a mesma tela.
   mesmo**. Pelo `winget` esse aviso não aparece.
 
 🔄 **Atualizações.** O Breath procura uma versão nova ao abrir e a cada 6 horas,
-instala sozinho e avisa: *"Breath atualizado para a versão X.Y.Z"*. A
-atualização automática ainda está sendo ligada: enquanto isso, rode
-`winget upgrade gaabrenno.Breath` ou instale o instalador novo por cima. Depois
-do `winget upgrade`, abra o Breath de novo pelo menu Iniciar: a atualização pelo
-`winget` fecha o app e não o reabre.
+instala sozinho e avisa: *"Breath atualizado para a versão X.Y.Z"*. Se preferir
+atualizar à mão com `winget upgrade gaabrenno.Breath`, abra o Breath de novo pelo
+menu Iniciar depois: a atualização pelo `winget` fecha o app e não o reabre.
 
 ### Comando `breath`
 

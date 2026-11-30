@@ -7,7 +7,7 @@ da versão e a publica como Release no GitHub, que aparece no site.
 O que ainda não saiu fica em `## Não publicado`. Na hora de publicar, troque esse
 título por `## vX.Y.Z (data)`: o `scripts/release.sh` só lê as seções `## v…`.
 
-## Não publicado
+## v1.2.0 (2026-11-30)
 
 ### Novidades
 
