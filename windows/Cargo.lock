@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "breath"
-version = "0.1.0"
+version = "1.2.0"
 dependencies = [
  "breath-core",
  "serde",
