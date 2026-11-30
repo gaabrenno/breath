@@ -34,9 +34,12 @@ pub async fn fetch_usage_at(url: &str, token: &str) -> Result<HttpReply, String>
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| net_error(&e))?;
+    let mut auth = reqwest::header::HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| "token inválido".to_string())?;
+    auth.set_sensitive(true);
     let resp = client
         .get(url)
-        .header("Authorization", format!("Bearer {token}"))
+        .header("Authorization", auth)
         .header("anthropic-beta", "oauth-2025-04-20")
         .header("Accept", "application/json")
         .send()
@@ -50,10 +53,10 @@ pub async fn fetch_usage_at(url: &str, token: &str) -> Result<HttpReply, String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::{ErrorKind, Read, Write};
     use std::net::{TcpListener, TcpStream};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const TOKEN: &str = "sk-ant-oat-SECRET";
 
@@ -61,7 +64,9 @@ mod tests {
         let mut buf = Vec::new();
         let mut tmp = [0u8; 1024];
         while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
-            let n = s.read(&mut tmp).unwrap();
+            let n = s
+                .read(&mut tmp)
+                .expect("leitura da requisição (timeout de 2 s)");
             if n == 0 {
                 break;
             }
@@ -79,11 +84,22 @@ mod tests {
         let base = format!("http://{}", listener.local_addr().unwrap());
         let response = response(&base);
         let h = thread::spawn(move || {
-            let (mut s, _) = listener.accept().unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut s = loop {
+                match listener.accept() {
+                    Ok((s, _)) => break s,
+                    Err(e) if e.kind() == ErrorKind::WouldBlock && Instant::now() < deadline => {
+                        thread::sleep(Duration::from_millis(5))
+                    }
+                    Err(e) => panic!("servidor de teste sem requisição: {e}"),
+                }
+            };
+            s.set_nonblocking(false).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
             let req = read_request(&mut s);
             s.write_all(response.as_bytes()).unwrap();
             drop(s);
-            listener.set_nonblocking(true).unwrap();
             let mut extra = 0;
             for _ in 0..30 {
                 if listener.accept().is_ok() {
@@ -146,7 +162,10 @@ mod tests {
         let err = fetch_usage_at(&format!("http://{addr}/api/oauth/usage"), TOKEN)
             .await
             .unwrap_err();
-        assert!(err.starts_with("rede: "), "{err}");
+        assert!(
+            ["rede: timeout", "rede: conexão", "rede: outro"].contains(&err.as_str()),
+            "{err}"
+        );
         assert!(!err.contains(TOKEN));
         assert!(!err.contains("SECRET"));
     }

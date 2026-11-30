@@ -6,7 +6,7 @@ publish = false
 description = "Lógica testável do Breath para Windows (caminhos, dados, logs, HTTP)"
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
