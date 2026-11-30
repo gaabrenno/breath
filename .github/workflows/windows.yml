@@ -79,6 +79,16 @@ jobs:
         working-directory: windows
         run: npx tauri build --bundles nsis
 
+      # O instalador do PR, para a validação manual numa máquina Windows 11
+      # (docs/windows-validacao.md) antes de qualquer release.
+      - name: Guarda o instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Breath-setup-windows
+          path: windows/target/release/bundle/nsis/Breath_*_x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
       # Instala em silêncio, liga o autostart pela flag de teste, desinstala em
       # silêncio e confere que a desinstalação limpou Run\Breath e prefs.json e
       # manteve o state.json.

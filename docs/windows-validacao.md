@@ -20,13 +20,35 @@ próximo item: quase todos são independentes.
   virtual.
 - **Claude Code instalado e logado** com assinatura Pro ou Max, para existir
   `%USERPROFILE%\.claude\.credentials.json`.
-- **Uma release com o instalador do Windows.** O job `test` do CI gera o
-  instalador, mas não o guarda. Quem anexa o `Breath_X.Y.Z_x64-setup.exe` a uma
-  release é o job `release`, depois dos passos 1 a 4 de
-  [`windows-publicacao.md`](windows-publicacao.md). O item 14 precisa de **duas**
-  releases: a que você instala e uma mais nova.
+- **O instalador do Windows.** Para quase todo o roteiro, basta o do CI, sem
+  release nenhuma (veja "De onde tirar o instalador", abaixo). Só o item 14
+  (atualização) precisa de releases de verdade.
 - Os comandos deste roteiro rodam no **PowerShell** (o que já vem no Windows),
   como usuário comum, sem administrador.
+
+### De onde tirar o instalador
+
+**Do CI (sem release).** Todo PR que mexe em `windows/` roda o workflow
+**Windows**, e o job `test` guarda o instalador por 14 dias. Sem PR, rode o
+workflow à mão: **Actions** → **Windows** → **Run workflow**, escolhendo o branch.
+
+1. No GitHub, abra o PR → aba **Checks** (ou **Actions** → o run do workflow
+   **Windows** desse PR).
+2. No fim da página do run, em **Artifacts**, baixe **Breath-setup-windows**.
+   Também dá pelo terminal: `gh run download <id do run> -n Breath-setup-windows`.
+3. Vem um `.zip`. Extraia e use o `Breath_X.Y.Z_x64-setup.exe` de dentro dele.
+
+Esse instalador não tem a assinatura da atualização, e enquanto a chave pública
+não estiver no repositório (passo 2 de
+[`windows-publicacao.md`](windows-publicacao.md)) a atualização automática fica
+desligada nele. Isso não atrapalha nenhum item, menos o 14.
+
+**De uma release.** Depois dos passos 1 a 4 de
+[`windows-publicacao.md`](windows-publicacao.md), cada release traz o
+`Breath_X.Y.Z_x64-setup.exe` entre os arquivos. É o caminho do item 14.
+
+Os dois são o mesmo instalador sem assinatura de código: baixados pelo
+navegador, os dois passam pelo aviso do SmartScreen do item 1.
 
 Onde o Breath guarda as coisas:
 
@@ -45,8 +67,8 @@ Para fechar o Breath: clique direito num anel → **Sair**.
 
 ### 1. Instalação pelo setup.exe
 
-**Como fazer:** baixe o `Breath_X.Y.Z_x64-setup.exe` da release pelo navegador e
-abra. O SmartScreen deve mostrar "O Windows protegeu o computador": clique em
+**Como fazer:** pegue o `Breath_X.Y.Z_x64-setup.exe` (do artefato do CI, já
+extraído do `.zip`, ou da release) e abra. O SmartScreen deve mostrar "O Windows protegeu o computador": clique em
 **Mais informações** → **Executar assim mesmo**. Siga o instalador até o fim.
 
 **O que deve acontecer:**
@@ -277,13 +299,24 @@ Windows às vezes não entrega o foco a uma janela trazida por outro processo.
 
 ### 14. Atualização automática
 
-Precisa de uma release mais nova que a instalada, publicada com a chave do
-atualizador (passos 1 a 4 de [`windows-publicacao.md`](windows-publicacao.md)).
+Este item não dá para fazer só com o artefato do CI: o Breath só se atualiza a
+partir da **release mais recente** do GitHub (o `latest.json` dela), e só aceita
+um instalador assinado com a chave do atualizador. Então precisa de:
+
+- os passos 1 a 4 de [`windows-publicacao.md`](windows-publicacao.md) feitos (a
+  chave pública no repositório e a release do Windows ligada);
+- uma versão **instalada** que já tenha a chave pública: o setup.exe de uma
+  release (por exemplo, a primeira, `vA`), ou um artefato do CI gerado depois que
+  a chave entrou no repositório;
+- uma release **mais nova** que a instalada (`vB`), publicada depois.
+
+Instalar um artefato antigo e esperar não basta: o artefato não gera
+`latest.json`, então não existe "versão nova" para ele achar.
 
 **Como fazer:**
 
-1. Com os anéis fixados e a versão antiga aberta, publique a versão nova
-   (`scripts/release.sh X.Y.Z`) e espere o job `release` terminar.
+1. Instale a versão antiga (`vA`), fixe os anéis e deixe o Breath aberto. Publique
+   a versão nova (`scripts/release.sh X.Y.Z`) e espere o job `release` terminar.
 2. Feche e abra o Breath. Ele procura a versão nova 30 segundos depois de abrir
    (e depois a cada 6 horas).
 
