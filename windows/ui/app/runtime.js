@@ -35,9 +35,14 @@ export function createWinRuntime({invoke, onView, onNotify, now = Date.now, log 
         setTimer(tick, controller.nextIntervalSec * 1000);
     };
 
+    let started = false;
     return {
         controller,
+        /** Começa o ciclo; chamadas seguintes não fazem nada. */
         start() {
+            if (started)
+                return;
+            started = true;
             tick();
         },
         refreshNow() {

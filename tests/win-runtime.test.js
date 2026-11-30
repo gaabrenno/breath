@@ -36,6 +36,7 @@ function runtimeWith(handlers, over = {}) {
     const {invoke, calls} = fakeInvoke({
         data_load: () => null,
         data_save: () => null,
+        logs_reset: () => null,
         logs_read: () => ({alive: [], active: [], chunks: []}),
         ...handlers,
     });
@@ -95,12 +96,12 @@ export default {
         assertEq(calls, [['data_save', {name: 'state.json', text: serializeState(state)}]]);
     },
     'WinLogScanner soma como countTokensInText': async () => {
-        const {invoke, calls} = fakeInvoke({logs_read: () => ({alive: ['a.jsonl'], active: ['a.jsonl'],
+        const {invoke, calls} = fakeInvoke({logs_reset: () => null, logs_read: () => ({alive: ['a.jsonl'], active: ['a.jsonl'],
             chunks: [{path: 'a.jsonl', reset: false, text: TEXT_A}]})});
         const got = await new WinLogScanner(invoke).countTokens(FROM, TO);
         assertEq(got, countTokensInText(TEXT_A, FROM, TO, new Set()));
         assertEq(got, 130);
-        assertEq(calls, [['logs_read', {mtimeFloorMs: FROM}]]);
+        assertEq(calls, [['logs_reset', undefined], ['logs_read', {mtimeFloorMs: FROM}]]);
     },
     'WinLogScanner: sem reset concatena, com reset substitui': async () => {
         const batches = [
@@ -109,7 +110,7 @@ export default {
             {alive: ['a.jsonl'], active: ['a.jsonl'], chunks: [{path: 'a.jsonl', reset: true, text: TEXT_B}]},
             {alive: ['a.jsonl'], active: ['a.jsonl'], chunks: [{path: 'a.jsonl', reset: true, text: ''}]},
         ];
-        const {invoke} = fakeInvoke({logs_read: () => batches.shift()});
+        const {invoke} = fakeInvoke({logs_reset: () => null, logs_read: () => batches.shift()});
         const s = new WinLogScanner(invoke);
         assertEq(await s.countTokens(FROM, TO, 0), 130);
         assertEq(await s.countTokens(FROM, TO, 0), 137);
@@ -126,15 +127,33 @@ export default {
             {alive: ['a.jsonl', 'b.jsonl'], active: ['a.jsonl', 'b.jsonl'],
                 chunks: [{path: 'b.jsonl', reset: false, text: ''}]},
         ];
-        const {invoke} = fakeInvoke({logs_read: () => batches.shift()});
+        const {invoke} = fakeInvoke({logs_reset: () => null, logs_read: () => batches.shift()});
         const s = new WinLogScanner(invoke);
         assertEq(await s.countTokens(FROM, TO, 0), 137);
         assertEq(await s.countTokens(FROM, TO, 0), 130);
         assertEq(await s.countTokens(FROM, TO, 0), 130);
         assertEq(await s.countTokens(FROM, TO, 0), 130);
     },
+    'WinLogScanner: logs_reset uma vez, antes do primeiro logs_read': async () => {
+        const {invoke, calls} = fakeInvoke({logs_reset: () => null,
+            logs_read: () => ({alive: [], active: [], chunks: []})});
+        const s = new WinLogScanner(invoke);
+        await Promise.all([s.countTokens(FROM, TO, 0), s.countTokens(FROM, TO, 0)]);
+        await s.countTokens(FROM, TO, 0);
+        assertEq(calls.map(([c]) => c), ['logs_reset', 'logs_read', 'logs_read', 'logs_read']);
+    },
+    'WinLogScanner: falha no logs_reset é tentada de novo': async () => {
+        let fail = true;
+        const {invoke, calls} = fakeInvoke({
+            logs_reset: () => { if (fail) { fail = false; throw new Error('x'); } return null; },
+            logs_read: () => ({alive: [], active: [], chunks: []})});
+        const s = new WinLogScanner(invoke);
+        await assertRejects(() => s.countTokens(FROM, TO, 0));
+        assertEq(await s.countTokens(FROM, TO, 0), 0);
+        assertEq(calls.map(([c]) => c), ['logs_reset', 'logs_reset', 'logs_read']);
+    },
     'WinLogScanner: seen é compartilhado entre arquivos': async () => {
-        const {invoke} = fakeInvoke({logs_read: () => ({alive: ['a.jsonl', 'c.jsonl'], active: ['a.jsonl', 'c.jsonl'],
+        const {invoke} = fakeInvoke({logs_reset: () => null, logs_read: () => ({alive: ['a.jsonl', 'c.jsonl'], active: ['a.jsonl', 'c.jsonl'],
             chunks: [{path: 'a.jsonl', reset: false, text: TEXT_A}, {path: 'c.jsonl', reset: false, text: TEXT_A}]})});
         assertEq(await new WinLogScanner(invoke).countTokens(FROM, TO, 0), 130);
     },
@@ -177,6 +196,22 @@ export default {
         await scheduled;
         assertEq(timers.map(t => t[1]), [120000, 120000]);
         assertEq(fetches, 2);
+    },
+    'start chamado duas vezes agenda um só ciclo': async () => {
+        let fetches = 0;
+        const timers = [];
+        let resolve;
+        const scheduled = new Promise(r => { resolve = r; });
+        const {rt} = runtimeWith({read_credentials: creds,
+            fetch_usage: () => { fetches++; return {status: 429, body: ''}; }}, {
+            setTimer: (fn, ms) => { timers.push(ms); resolve(); },
+        });
+        rt.start();
+        rt.start();
+        await scheduled;
+        await new Promise(r => setTimeout(r, 0));
+        assertEq(fetches, 1);
+        assertEq(timers.length, 1);
     },
     'start reagenda com o intervalo dobrado após 429': async () => {
         let resolve;

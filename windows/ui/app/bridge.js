@@ -69,9 +69,26 @@ export class WinLogScanner {
         this._invoke = invoke;
         /** @type {Map<string, object[]>} */
         this._cache = new Map();
+        /** @type {Promise<unknown>|null} */
+        this._resetDone = null;
+    }
+
+    /**
+     * Zera os offsets do Rust uma vez, antes da primeira leitura: depois de um
+     * reload da WebView o cache daqui recomeça vazio e precisa receber tudo de novo.
+     */
+    _ensureReset() {
+        if (!this._resetDone) {
+            this._resetDone = this._invoke('logs_reset').catch(e => {
+                this._resetDone = null;
+                throw e;
+            });
+        }
+        return this._resetDone;
     }
 
     async countTokens(fromMs, toMs, mtimeFloorMs = fromMs) {
+        await this._ensureReset();
         const batch = await this._invoke('logs_read', {mtimeFloorMs});
         for (const {path, reset, text} of batch.chunks) {
             const fresh = parseRecords(text);
