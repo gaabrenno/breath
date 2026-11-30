@@ -1,5 +1,11 @@
-# Breath para Windows: testes do núcleo (Node), testes Rust, build do app e do
-# instalador NSIS, e o ciclo instalar/desinstalar. Release (updater, winget) entra depois.
+# Breath para Windows.
+# - PR/push: testes do núcleo (Node), testes Rust, build do app e do instalador
+#   NSIS, e o ciclo instalar/desinstalar (job test, sem chave nenhuma).
+# - Release publicada (scripts/release.sh): compila com os artefatos do updater
+#   assinados e anexa Breath_<ver>_x64-setup.exe, .sig e latest.json à mesma
+#   release (job release); depois abre o PR no winget (job winget).
+# Ligar: veja docs/windows-publicacao.md (variáveis WINDOWS_RELEASE_ENABLED e
+# WINGET_ENABLED, secrets TAURI_SIGNING_PRIVATE_KEY[_PASSWORD] e WINGET_TOKEN).
 name: Windows
 
 on:
@@ -20,6 +26,8 @@ on:
       - "tests/**"
       - "package.json"
       - ".github/workflows/windows.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -31,11 +39,12 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'release'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -133,3 +142,110 @@ jobs:
           if (-not (Test-Path (Join-Path $dir 'state.json'))) { Fail 'state.json sumiu (deveria ficar)' }
           if ((Get-ItemProperty -Path $approvedKey -Name 'Breath' -ErrorAction SilentlyContinue)) { Fail 'StartupApproved\Run\Breath continua depois da desinstalação' }
           Write-Host 'OK: instalar, autostart e desinstalar limpo'
+
+  # Anexa o instalador, a assinatura do updater e o latest.json à release que o
+  # scripts/release.sh já criou (nunca cria outra). Desligado até o mantenedor
+  # pôr a chave (vars.WINDOWS_RELEASE_ENABLED), para a release do Linux não ficar
+  # vermelha antes disso.
+  release:
+    if: github.event_name == 'release' && vars.WINDOWS_RELEASE_ENABLED == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Confere chave, secret e versão
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          conf=windows/src-tauri/tauri.conf.json
+          pubkey=$(node -p "require('./$conf').plugins.updater.pubkey")
+          if [ -z "$pubkey" ] || [ "$pubkey" = REPLACE_WITH_UPDATER_PUBKEY ]; then
+            echo "::error::A chave pública do updater ainda é o modelo em $conf. Veja docs/windows-publicacao.md."
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::O secret TAURI_SIGNING_PRIVATE_KEY está vazio. Veja docs/windows-publicacao.md."
+            exit 1
+          fi
+          version=$(node -p "require('./$conf').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::A tag $TAG não bate com a versão $version do $conf (use scripts/release.sh)."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+
+      - name: npm ci
+        working-directory: windows
+        run: npm ci
+
+      # tauri.release.conf.json liga createUpdaterArtifacts só aqui: o PR
+      # continua sem chave.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: windows
+          tagName: ${{ github.event.release.tag_name }}
+          releaseId: ${{ github.event.release.id }}
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --bundles nsis --config src-tauri/tauri.release.conf.json
+
+      # O latest.json precisa apontar para o setup.exe desta release; senão as
+      # instalações não acham a atualização.
+      - name: Confere os arquivos da release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($msg) { Write-Host "::error::$msg"; exit 1 }
+          $setup = "Breath_$($env:VERSION)_x64-setup.exe"
+          $names = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) { Fail "não consegui listar os arquivos da release $env:TAG" }
+          foreach ($n in @($setup, "$setup.sig", 'latest.json')) {
+            if ($names -notcontains $n) { Fail "falta $n na release $env:TAG (tem: $($names -join ', '))" }
+          }
+          $dir = Join-Path $env:RUNNER_TEMP 'latest'
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern latest.json --dir $dir --clobber
+          if ($LASTEXITCODE -ne 0) { Fail 'não consegui baixar o latest.json' }
+          $json = Get-Content (Join-Path $dir 'latest.json') -Raw | ConvertFrom-Json
+          $want = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$($env:TAG)/$setup"
+          if ($json.version -ne $env:VERSION) { Fail "latest.json tem version $($json.version); esperado $env:VERSION" }
+          $win = $json.platforms.'windows-x86_64'
+          if (-not $win) { Fail 'latest.json sem platforms.windows-x86_64' }
+          if ($win.url -ne $want) { Fail "latest.json aponta para $($win.url); esperado $want" }
+          if (-not $win.signature) { Fail 'latest.json sem assinatura' }
+          Write-Host "OK: $setup, $setup.sig e latest.json ($want)"
+
+  # Abre o PR da nova versão no winget-pkgs. Só depois da 1ª submissão manual
+  # (docs/windows-publicacao.md) e com vars.WINGET_ENABLED == 'true'.
+  winget:
+    needs: release
+    if: vars.WINGET_ENABLED == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: gaabrenno.Breath
+          installers-regex: '_x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

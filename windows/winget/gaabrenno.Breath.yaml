@@ -1,0 +1,47 @@
+# Modelo de referência do manifesto do Breath no winget (formato "singleton").
+# Não é lido por nenhum script: serve para conferir o que o `wingetcreate new`
+# gera na 1ª submissão (docs/windows-publicacao.md). Nas versões seguintes, o job
+# `winget` do .github/workflows/windows.yml copia o manifesto aceito e só troca
+# versão, URL e SHA256.
+#
+# PackageVersion, InstallerUrl e InstallerSha256 mudam a cada versão. O SHA256 é
+# o do Breath_<versão>_x64-setup.exe anexado à release (o wingetcreate calcula).
+#
+# Licença: o repositório ainda não tem arquivo LICENSE, então aqui não dá para
+# dizer "MIT". Se for adotar MIT (como o plano previa), crie o LICENSE no
+# repositório e troque as duas linhas abaixo por:
+#   License: MIT
+#   LicenseUrl: https://github.com/gaabrenno/breath/blob/main/LICENSE
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+
+PackageIdentifier: gaabrenno.Breath
+PackageVersion: 0.1.0
+PackageLocale: pt-BR
+Publisher: gaabrenno
+PublisherUrl: https://github.com/gaabrenno
+PublisherSupportUrl: https://github.com/gaabrenno/breath/issues
+PackageName: Breath
+PackageUrl: https://gaabrenno.github.io/breath/
+License: Copyright (c) gaabrenno
+LicenseUrl: https://github.com/gaabrenno/breath
+ShortDescription: Mostra na bandeja do Windows quanto ainda resta dos limites de uso do Claude (sessão de 5h e semana).
+Description: |-
+  Dois anéis na bandeja do Windows mostram quanto você já usou da sessão de 5 horas
+  e da semana do Claude, com aviso antes de acabar. Lê as credenciais do Claude Code
+  que já estão no seu computador; não pede login nem configuração.
+Moniker: breath
+Tags:
+  - claude
+  - anthropic
+  - tray
+  - usage
+ReleaseNotesUrl: https://github.com/gaabrenno/breath/releases
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    Scope: user
+    MinimumOSVersion: 10.0.22000.0
+    InstallerUrl: https://github.com/gaabrenno/breath/releases/download/v0.1.0/Breath_0.1.0_x64-setup.exe
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: singleton
+ManifestVersion: 1.6.0
