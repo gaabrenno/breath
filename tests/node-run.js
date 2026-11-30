@@ -8,11 +8,16 @@ export const NODE_TESTS = ['controller', 'credentials', 'estimate', 'format', 'n
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const filter = process.argv[2] ?? '';
-const files = NODE_TESTS.map(n => `${n}.test.js`)
-    .filter(f => f.includes(filter) && existsSync(join(dir, f)));
+const files = NODE_TESTS.map(n => `${n}.test.js`).filter(f => f.includes(filter));
 
 let failed = 0, passed = 0;
 for (const f of files) {
+    // Arquivo listado que sumiu (typo, rename) falha em vez de sumir em silêncio.
+    if (!existsSync(join(dir, f))) {
+        failed++;
+        console.log(`FAIL ${f} (ausente)`);
+        continue;
+    }
     let mod;
     try {
         mod = await import(pathToFileURL(join(dir, f)).href);
