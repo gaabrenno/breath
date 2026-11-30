@@ -1,5 +1,5 @@
-# Breath para Windows: testes do núcleo (Node), testes Rust e build do app Tauri.
-# A parte de release (instalador, updater e winget) entra depois.
+# Breath para Windows: testes do núcleo (Node), testes Rust, build do app e do
+# instalador NSIS, e o ciclo instalar/desinstalar. Release (updater, winget) entra depois.
 name: Windows
 
 on:
@@ -65,6 +65,71 @@ jobs:
         working-directory: windows
         run: cargo test --workspace
 
-      - name: Build do app
+      # Instalador NSIS sem assinatura do updater (o PR não tem chave nenhuma).
+      - name: Build do app e do instalador
         working-directory: windows
-        run: npx tauri build --no-bundle
+        run: npx tauri build --bundles nsis
+
+      # Instala em silêncio, liga o autostart pela flag de teste, desinstala em
+      # silêncio e confere que a desinstalação limpou Run\Breath e prefs.json e
+      # manteve o state.json.
+      - name: Instalar, autostart e desinstalar
+        working-directory: windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($msg) { Write-Host "::error::$msg"; exit 1 }
+
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+          $dir = Join-Path $env:LOCALAPPDATA 'Breath'
+          $exe = Join-Path $dir 'Breath.exe'
+          $uninstaller = Join-Path $dir 'uninstall.exe'
+          function RunValue { (Get-ItemProperty -Path $runKey -Name 'Breath' -ErrorAction SilentlyContinue).Breath }
+
+          $setup = Get-ChildItem 'target\release\bundle\nsis\*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { Fail 'instalador NSIS não encontrado em target\release\bundle\nsis' }
+          Write-Host "Instalador: $($setup.FullName)"
+          if (RunValue) { Fail 'Run\Breath já existe antes da instalação' }
+
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "instalador saiu com $($p.ExitCode)" }
+          if (-not (Test-Path $exe)) { Fail "Breath.exe não instalado em $exe" }
+          if (-not (Test-Path $uninstaller)) { Fail "desinstalador não encontrado em $uninstaller" }
+          if (RunValue) { Fail 'o instalador não deve criar Run\Breath sozinho' }
+
+          $p = Start-Process -FilePath $exe -ArgumentList '--autostart-selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "Breath.exe --autostart-selftest saiu com $($p.ExitCode)" }
+          $value = RunValue
+          if (-not $value) { Fail 'Run\Breath ausente depois de --autostart-selftest' }
+          if ($value -ne "`"$exe`"") { Fail "Run\Breath = $value; esperado `"$exe`"" }
+          Write-Host "Run\Breath = $value"
+          if (Get-Process -Name 'Breath' -ErrorAction SilentlyContinue) { Fail 'o selftest deixou um Breath.exe rodando' }
+
+          # Dados que o app teria gravado; o desligar do Gerenciador de Tarefas.
+          Set-Content -Path (Join-Path $dir 'prefs.json') -Value '{"autostartSet":true}' -NoNewline
+          Set-Content -Path (Join-Path $dir 'state.json') -Value '{}' -NoNewline
+          New-Item -Path $approvedKey -Force | Out-Null
+          New-ItemProperty -Path $approvedKey -Name 'Breath' -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+
+          # O desinstalador NSIS se copia para %TEMP% e o processo original sai
+          # logo: espera o Breath.exe e o próprio uninstall.exe sumirem.
+          $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "desinstalador saiu com $($p.ExitCode)" }
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Test-Path $exe) -or (Test-Path $uninstaller)) {
+            if ((Get-Date) -gt $deadline) { Fail 'desinstalação não terminou em 120 s' }
+            Start-Sleep -Seconds 1
+          }
+          # O hook roda depois de apagar os arquivos; dá um respiro para ele.
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((RunValue) -or (Test-Path (Join-Path $dir 'prefs.json'))) {
+            if ((Get-Date) -gt $deadline) { break }
+            Start-Sleep -Seconds 1
+          }
+
+          if (RunValue) { Fail 'Run\Breath continua depois da desinstalação' }
+          if (Test-Path (Join-Path $dir 'prefs.json')) { Fail 'prefs.json continua depois da desinstalação' }
+          if (-not (Test-Path (Join-Path $dir 'state.json'))) { Fail 'state.json sumiu (deveria ficar)' }
+          if ((Get-ItemProperty -Path $approvedKey -Name 'Breath' -ErrorAction SilentlyContinue)) { Fail 'StartupApproved\Run\Breath continua depois da desinstalação' }
+          Write-Host 'OK: instalar, autostart e desinstalar limpo'

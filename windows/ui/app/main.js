@@ -4,6 +4,7 @@
 import {popupModel} from '../../../linux/text.js';
 import {t} from './i18n.js';
 import {panelHtml} from './panel.js';
+import {ensureAutostart} from './prefs.js';
 import {ringsPayload} from './rings.js';
 import {createWinRuntime} from './runtime.js';
 
@@ -79,6 +80,8 @@ async function boot() {
     }});
     render();
     runtime.start();
+    // Liga o início com o Windows só na primeira execução (prefs.autostartSet).
+    ensureAutostart(invoke).catch(e => log(`breath: autostart (${e})`));
 }
 
 boot().catch(e => log(`breath: falha ao iniciar (${e})`));

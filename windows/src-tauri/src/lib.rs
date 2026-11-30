@@ -1,6 +1,7 @@
 //! App Tauri do Breath: dois anéis na bandeja, menu, painel e toasts.
 //! A lógica testável fica em `breath-core`; aqui só a cola com o Tauri e o Windows.
 
+mod autostart;
 mod commands;
 mod toast;
 mod tray;
@@ -27,7 +28,25 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub fn run() {
+    // Teste do CI: só grava Run\Breath e sai, antes de qualquer janela, bandeja
+    // ou trava de instância única.
+    if autostart::is_selftest(std::env::args_os().map(|a| a.to_string_lossy().into_owned())) {
+        let code = match autostart::enable() {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("breath: {} falhou: {e}", autostart::SELFTEST_FLAG);
+                1
+            }
+        };
+        std::process::exit(code);
+    }
+
     tauri::Builder::default()
+        // Primeiro plugin, como pede a documentação: o segundo processo sai já
+        // aqui, e o primeiro mostra o painel.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_panel(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let home = app.path().home_dir()?;
@@ -56,6 +75,7 @@ pub fn run() {
             commands::open_usage,
             commands::panel_resize,
             commands::panel_hide,
+            commands::autostart_enable,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao iniciar o Breath")

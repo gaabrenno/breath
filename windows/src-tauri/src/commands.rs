@@ -5,7 +5,7 @@ use breath_core::{data, http, logs::LogBatch};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{lock, toast, tray, AppState};
+use crate::{autostart, lock, toast, tray, AppState};
 
 /// Página de uso, a mesma do Linux.
 pub const USAGE_PAGE: &str = "https://claude.ai/settings/usage";
@@ -85,4 +85,11 @@ pub fn panel_resize(app: AppHandle, height: f64) -> Result<(), String> {
 #[tauri::command]
 pub fn panel_hide(app: AppHandle) {
     tray::hide_panel(&app);
+}
+
+/// Liga o início com o Windows (`HKCU\...\Run\Breath`). O JS chama só na
+/// primeira execução (`prefs.autostartSet` ausente).
+#[tauri::command]
+pub async fn autostart_enable() -> Result<(), String> {
+    autostart::enable()
 }

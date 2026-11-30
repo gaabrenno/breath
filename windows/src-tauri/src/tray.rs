@@ -158,18 +158,18 @@ fn on_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
         ..
     } = event
     {
-        let app = tray.app_handle();
-        let pos = rect.position.to_physical::<i32>(1.0);
-        let size = rect.size.to_physical::<i32>(1.0);
-        toggle_panel(
-            app,
-            PlaceRect {
-                x: pos.x,
-                y: pos.y,
-                w: size.width,
-                h: size.height,
-            },
-        );
+        toggle_panel(tray.app_handle(), place_rect(&rect));
+    }
+}
+
+fn place_rect(rect: &tauri::Rect) -> PlaceRect {
+    let pos = rect.position.to_physical::<i32>(1.0);
+    let size = rect.size.to_physical::<i32>(1.0);
+    PlaceRect {
+        x: pos.x,
+        y: pos.y,
+        w: size.width,
+        h: size.height,
     }
 }
 
@@ -187,13 +187,49 @@ fn toggle_panel(app: &AppHandle, icon: PlaceRect) {
     if lock(&state.hidden_at).is_some_and(|t| t.elapsed() < REOPEN_GUARD) {
         return;
     }
-    *lock(&state.anchor) = Some(icon);
-    if let Err(e) = place(app, &win) {
+    show_at(app, &win, icon);
+}
+
+fn show_at(app: &AppHandle, win: &WebviewWindow, icon: PlaceRect) {
+    *lock(&app.state::<PanelState>().anchor) = Some(icon);
+    if let Err(e) = place(app, win) {
         eprintln!("breath: posicionar o painel: {e}");
     }
     let _ = win.show();
     let _ = win.set_focus();
     let _ = app.emit("panel-shown", ());
+}
+
+/// Mostra o painel (sem alternar): é o que acontece quando o Breath é aberto de
+/// novo com ele já rodando. Fica junto do anel da sessão; sem o retângulo dele,
+/// usa o último anel clicado ou o canto inferior direito da área de trabalho.
+pub fn show_panel(app: &AppHandle) {
+    let Some(win) = panel(app) else { return };
+    let icon = app
+        .tray_by_id(RING_IDS[0])
+        .and_then(|t| t.rect().ok().flatten())
+        .map(|r| place_rect(&r))
+        .or(*lock(&app.state::<PanelState>().anchor))
+        .or_else(|| corner_of_work_area(app));
+    match icon {
+        Some(icon) => show_at(app, &win, icon),
+        None => {
+            let _ = win.show();
+            let _ = win.set_focus();
+            let _ = app.emit("panel-shown", ());
+        }
+    }
+}
+
+fn corner_of_work_area(app: &AppHandle) -> Option<PlaceRect> {
+    let monitor = app.primary_monitor().ok().flatten()?;
+    let area = monitor.work_area();
+    Some(PlaceRect {
+        x: area.position.x + area.size.width as i32 - 1,
+        y: area.position.y + area.size.height as i32 - 1,
+        w: 1,
+        h: 1,
+    })
 }
 
 /// Põe o painel perto do anel, dentro da área de trabalho do monitor do anel.
