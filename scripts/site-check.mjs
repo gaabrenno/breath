@@ -12,7 +12,8 @@
 // (altura da seção menos a altura da tela), útil para seções com palco fixo.
 //
 // Imprime JSON {consoleErrors, horizontalOverflow, shots} e sai com 1 se houver
-// erro de console ou rolagem horizontal. Falhas de rede para api.github.com e
+// erro de console, rolagem horizontal, controle sem nome ou palco fixo cortado
+// (esses dois últimos entram em consoleErrors). Falhas de rede para api.github.com e
 // fonts.* são ignoradas: o headless pode não ter rede ou bater no limite da API,
 // e a página já trata isso.
 
@@ -186,6 +187,19 @@ async function main() {
                 const r = el.getBoundingClientRect();
                 return r.width > 0 && r.height > 0 && r.right > innerWidth + 1;
             })`);
+        // Controles sem nome (leitor de tela não tem o que anunciar) e palcos fixos (sticky)
+        // cujo conteúdo não cabe na altura da tela.
+        const layoutIssues = await evaluate(`(() => {
+            const out = [], seen = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+            for (const el of document.querySelectorAll('a[href], button'))
+                if (seen(el) && !el.closest('[inert]') && !(el.innerText.trim() || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')))
+                    out.push('controle sem nome: ' + el.outerHTML.slice(0, 80));
+            for (const el of document.querySelectorAll('body *'))
+                if (getComputedStyle(el).position === 'sticky' && seen(el) && el.scrollHeight > el.clientHeight + 2)
+                    out.push('sticky corta o conteúdo: .' + [...el.classList].join('.') + ' (' + el.scrollHeight + ' > ' + el.clientHeight + ')');
+            return out;
+        })()`);
+        errors.push(...layoutIssues);
         c.close();
         const result = {consoleErrors: errors, horizontalOverflow, shots};
         console.log(JSON.stringify(result, null, 2));

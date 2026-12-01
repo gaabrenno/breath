@@ -81,6 +81,10 @@ function init() {
                 return;
             }
             sim = r.sim;
+            if (r.renewed) {
+                toast?.removeAttribute('data-show');
+                line([['', '↺ '], ['b', 'janela de 5h renovada']]);
+            }
             line([['', '› '], ['b', 'claude'], ['', ` "${PROMPTS[next++ % PROMPTS.length]}" `], ['term-cost', `+${cost}%`]]);
             render();
             if (r.notify)

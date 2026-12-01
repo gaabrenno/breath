@@ -35,15 +35,17 @@ export function resetSession(sim) {
     return {...sim, session: 0, warned: false, startMs: sim.nowMs};
 }
 
-/** Um prompt: gasta `cost` da sessão e um sexto disso da semana. O aviso sai uma vez por janela. */
+/** Um prompt: gasta `cost` da sessão e um sexto disso da semana. O aviso sai uma vez por janela.
+ *  `renewed` diz se o tempo do prompt passou das 5h e a janela se renovou antes dele. */
 export function sendPrompt(sim, cost, minutes = 7) {
     if (sim.session >= 100)
-        return {sim, accepted: false, notify: false};
+        return {sim, accepted: false, notify: false, renewed: false};
     const s = advance(sim, minutes);
+    const renewed = s.startMs !== sim.startMs;
     const session = Math.min(100, s.session + cost);
     const week = Math.min(100, s.week + cost / 6);
     const notify = session >= 90 && !s.warned;
-    return {sim: {...s, session, week, warned: s.warned || notify}, accepted: true, notify};
+    return {sim: {...s, session, week, warned: s.warned || notify}, accepted: true, notify, renewed};
 }
 
 /** Previsão no estilo do app: tranquilo, atenção, acaba antes do reset ou esgotada. */

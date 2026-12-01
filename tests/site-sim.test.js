@@ -37,6 +37,7 @@ export default {
         const r = sendPrompt(before, 9);
         assertEq(r.accepted, false);
         assertEq(r.notify, false);
+        assertEq(r.renewed, false);
         assertEq(r.sim, before);
     },
     'aviso de 90% uma vez por janela': () => {
@@ -54,6 +55,13 @@ export default {
         const next = advance(s, 60);
         assertEq(next.nowMs, T + 60 * MIN);
         assertEq([next.session, next.warned, next.startMs, next.week], [0, false, next.nowMs, 50]);
+    },
+    'prompt que cruza as 5h avisa que a janela renovou': () => {
+        const s = {...withSession(70, 296), warned: true};
+        const r = sendPrompt(s, 8);
+        assertEq(r.renewed, true);
+        assertEq([r.sim.session, r.sim.warned], [8, false]);
+        assertEq(sendPrompt(withSession(10, 30), 8).renewed, false);
     },
     'avançar dentro da janela não mexe no uso': () => {
         const next = advance(withSession(40, 30), 60);

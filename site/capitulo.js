@@ -23,7 +23,8 @@ function init() {
     const ring = section?.querySelector('.chapter-ring .ring');
     if (!track || !ring)
         return;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    // Mesma condição do CSS: com menos movimento ou tela baixa, o capítulo é estático (cartões).
+    const reduce = matchMedia('(prefers-reduced-motion: reduce), (max-height: 599px)');
     const steps = [...section.querySelectorAll('[data-step]')];
     const counter = section.querySelector('.chapter-count');
     const toast = section.querySelector('.chapter-toast');
