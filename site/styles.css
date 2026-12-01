@@ -135,12 +135,35 @@ code, kbd { font-family: var(--mono); }
 .term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; box-shadow: 0 1px 0 var(--line); font: 400 .78rem var(--mono); color: var(--ink-faint); }
 .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(163, 177, 204, .18); }
 .term-bar span { margin-left: 8px; }
-.term-log { min-height: 210px; padding: 16px; font: 400 .84rem/1.55 var(--mono); color: var(--ink-soft); display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.term-log { height: 216px; overflow: hidden; padding: 16px; font: 400 .84rem/1.55 var(--mono); color: var(--ink-soft); display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
 .term-log b { color: var(--ink); font-weight: 500; }
 .tray { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bar); box-shadow: 0 -1px 0 rgba(255, 255, 255, .04); }
+.tray-ring { display: grid; justify-items: center; gap: 2px; font-size: .68rem; color: var(--ink-faint); line-height: 1; }
 .tray .ring { width: 40px; height: 40px; }
 .tray-text { font-size: .85rem; color: var(--ink-soft); margin-left: 4px; }
 .tray-text b { color: var(--ink); font-weight: 600; }
+
+.term:focus-visible { outline-offset: 4px; border-radius: 16px; }
+.term-log > div { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+@starting-style { .term-log > div { opacity: 0; transform: translateY(4px); } }
+.term-cost { color: var(--yellow); }
+.term-dim { color: var(--ink-faint); }
+.term-err { color: var(--red); }
+.term-ctrl { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.term-ctrl kbd { font-size: .78em; opacity: .6; margin-left: 2px; }
+.term-toast, .chapter-toast {
+  position: absolute; display: flex; gap: 10px; align-items: flex-start;
+  padding: 11px 14px; border-radius: 12px; background: #2b2b2b; color: #eee; font-size: .85rem; line-height: 1.35;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 20px 40px -16px rgba(0, 0, 0, .7);
+  opacity: 0; transform: translateY(12px); pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.term-toast { right: 14px; top: 54px; }
+.term-toast i, .chapter-toast i { width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; background: var(--red); flex: none; }
+.term-toast b, .chapter-toast b { display: block; color: #fff; font-weight: 600; }
+.term-toast small, .chapter-toast small { color: #aaa; font-size: .8rem; }
+.term-toast[data-show], .chapter-toast[data-show] { opacity: 1; transform: none; transition: opacity 400ms ease, transform 400ms ease; }
+html:not(.js) .term-ctrl { display: none; }
 
 /* anel reutilizável */
 .ring { display: block; overflow: visible; }
@@ -155,10 +178,40 @@ section.s + section.s { box-shadow: 0 -1px 0 var(--line); }
 .s h2:focus { outline: none; }
 .s .intro { color: var(--ink-soft); max-width: 56ch; margin: 0 0 40px; font-size: 1.1rem; text-wrap: pretty; }
 
-/* (provisório) como funciona */
-.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 48px; }
-.how h3 { font-size: 1.1rem; margin: 18px 0 6px; letter-spacing: -.015em; }
-.how p { margin: 0; color: var(--ink-soft); }
+/* capítulo de rolagem — padrão (sem JS ou com menos movimento): três cartões */
+.chapter-ring, .chapter-count, .live-only { display: none; }
+.chapter-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.chapter-steps li { padding: 24px; border-radius: 16px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.chapter-steps h3 { font-size: 1.15rem; letter-spacing: -.02em; margin: 16px 0 6px; }
+.chapter-steps p { margin: 0; color: var(--ink-soft); }
+.chapter-steps .chapter-quote { margin-top: 14px; color: var(--ink); font-weight: 500; padding-left: 14px; box-shadow: inset 3px 0 0 var(--yellow); }
+.ring-mini { width: 56px; height: 56px; }
+.ring-xl { width: 100%; height: auto; }
+.ring-xl .ring-num { font-size: 9px; letter-spacing: -.04em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .chapter { padding: 0; }
+  .js .chapter-track { height: 300vh; }
+  .js .chapter-stage { position: sticky; top: var(--header-h); height: calc(100vh - var(--header-h)); height: calc(100dvh - var(--header-h)); display: flex; align-items: center; }
+  .js .chapter-grid { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+  .js .chapter-ring { display: block; position: relative; width: min(400px, 100%); justify-self: center; }
+  .js .chapter-ring .ring-arc { transition: stroke 200ms ease; }
+  .js .chapter-ring .ring.jump .ring-arc { transition: stroke-dashoffset 700ms var(--ease-out), stroke 200ms ease; }
+  .js .chapter-toast { right: -8%; bottom: 4%; }
+  .js .chapter-count { display: block; margin: 0 0 10px; font: 500 .85rem var(--mono); color: var(--ink-faint); }
+  .js .chapter-steps { display: grid; grid-template-columns: 1fr; grid-template-areas: "step"; }
+  .js .chapter-steps li {
+    grid-area: step; padding: 0; background: none; box-shadow: none;
+    opacity: 0; transform: translateY(8px);
+    transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+  }
+  .js .chapter-steps li.is-active { opacity: 1; transform: none; }
+  .js .chapter-steps h3 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); margin-top: 0; }
+  .js .chapter-steps p { font-size: 1.1rem; max-width: 40ch; }
+  .js .chapter-steps .ring-mini { display: none; }
+  .js .chapter .intro { margin-bottom: 28px; }
+  .js .chapter.is-live .live-only { display: inline; }
+}
 
 /* (provisório) onde */
 table { width: 100%; border-collapse: collapse; }
@@ -233,7 +286,7 @@ html:not(.js) .os-pick { display: none; }
 /* ---------- telas menores ---------- */
 @media (max-width: 960px) {
   .hero .wrap { grid-template-columns: 1fr; }
-  .how { grid-template-columns: 1fr; }
+  .chapter-steps { grid-template-columns: 1fr; }
   .install { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
@@ -246,6 +299,14 @@ html:not(.js) .os-pick { display: none; }
   th, td { display: block; padding: 6px 0; box-shadow: none; }
   td { padding-bottom: 18px; box-shadow: 0 1px 0 var(--line); }
   th { width: auto; }
+}
+
+@media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .js .chapter-track { height: 220vh; }
+  .js .chapter-grid { grid-template-columns: 1fr; gap: 20px; align-content: center; }
+  .js .chapter-ring { width: min(200px, 52vw); }
+  .js .chapter .intro { display: none; }
+  .js .chapter-toast { right: -40%; }
 }
 
 /* ---------- menos movimento ---------- */

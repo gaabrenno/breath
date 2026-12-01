@@ -5,7 +5,7 @@ import {dirname, join} from 'node:path';
 
 export const NODE_TESTS = ['controller', 'credentials', 'estimate', 'format', 'notify', 'pace',
     'statecodec', 'text', 'thresholds', 'tokens', 'usage', 'win-runtime', 'win-panel', 'win-prefs',
-    'estrelas', 'novidades', 'site-sim', 'site-sistema', 'site-releases'];
+    'estrelas', 'novidades', 'site-sim', 'site-sistema', 'site-releases', 'site-capitulo'];
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const filter = process.argv[2] ?? '';
