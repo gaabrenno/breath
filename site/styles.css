@@ -93,6 +93,23 @@ code, kbd { font-family: var(--mono); }
 
 /* ---------- topo ---------- */
 .hero { position: relative; isolation: isolate; padding: clamp(40px, 7vw, 96px) 0 clamp(64px, 9vw, 120px); }
+/* em telas largas, o topo ocupa a primeira tela inteira, com o conteúdo no meio */
+@media (min-width: 961px) and (min-height: 600px) {
+  .hero { min-height: calc(100vh - var(--header-h)); min-height: calc(100svh - var(--header-h)); display: flex; flex-direction: column; justify-content: center; padding: 48px 0 112px; }
+  .hero > .wrap { width: 100%; }
+}
+.hero-cue {
+  position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%);
+  display: none; align-items: center; gap: 10px; white-space: nowrap;
+  font: 400 .85rem var(--mono); color: var(--ink-faint); text-decoration: none;
+  padding: 8px 14px 8px 10px; border-radius: 999px;
+  transition: opacity 200ms ease, color 160ms ease;
+}
+.hero-cue .ring { width: 18px; height: 18px; }
+.hero-cue-arrow { width: 14px; height: 14px; }
+@media (min-width: 961px) and (min-height: 600px) { .hero-cue { display: inline-flex; } }
+@media (hover: hover) and (pointer: fine) { .hero-cue:hover { color: var(--ink); } }
+.scrolled-past .hero-cue { opacity: 0; pointer-events: none; }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
 .hero-kicker { font: 400 .9rem var(--mono); color: var(--ink-faint); margin: 0 0 18px; }
 .hero h1 { font-weight: 700; font-size: clamp(2.5rem, 5.2vw, 4.4rem); line-height: .98; letter-spacing: -.045em; margin: 0 0 22px; max-width: 12ch; text-wrap: balance; }

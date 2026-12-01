@@ -22,6 +22,7 @@ function meter() {
         pct.textContent = `${Math.round(p)}%`;
         pct.style.color = color;
         top.classList.toggle('scrolled', scrollY > 8);
+        root.classList.toggle('scrolled-past', scrollY > 40); // some o convite para rolar do topo
     }
     const queue = () => {
         if (!ticking) {
