@@ -11,7 +11,7 @@
 // topo da tela; '#id@F' rola até a fração F da parte "rolável" da seção
 // (altura da seção menos a altura da tela), útil para seções com palco fixo.
 //
-// Imprime JSON {consoleErrors, horizontalOverflow, shots} e sai com 1 se houver
+// Imprime JSON {consoleErrors, horizontalOverflow, overflowing, shots} e sai com 1 se houver
 // erro de console, rolagem horizontal, controle sem nome ou palco fixo cortado
 // (esses dois últimos entram em consoleErrors). Falhas de rede para api.github.com e
 // fonts.* são ignoradas: o headless pode não ter rede ou bater no limite da API,
@@ -181,12 +181,23 @@ async function main() {
         }
         // O site usa overflow-x: clip (as brisas passam da borda de propósito), então scrollWidth
         // não basta: procura também elementos visíveis que saem da tela, fora das brisas.
-        const horizontalOverflow = await evaluate(`document.documentElement.scrollWidth > innerWidth ||
-            [...document.querySelectorAll('body *')].some(el => {
-                if (el.closest('.breeze, [hidden], .env-panel:not(.is-active)')) return false;
+        const overflowing = await evaluate(`(() => {
+            const out = [];
+            if (document.documentElement.scrollWidth > innerWidth) out.push('documento: ' + document.documentElement.scrollWidth + 'px');
+            for (const el of document.querySelectorAll('body *')) {
+                if (el.closest('.breeze, [hidden], .env-panel:not(.is-active)')) continue;
+                let inScroller = false;
+                // dentro de uma faixa que rola de lado (overflow-x: auto), sair da tela é esperado
+                for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+                    if (/auto|scroll/.test(getComputedStyle(p).overflowX)) { inScroller = true; break; }
+                if (inScroller) continue;
                 const r = el.getBoundingClientRect();
-                return r.width > 0 && r.height > 0 && r.right > innerWidth + 1;
-            })`);
+                if (r.width > 0 && r.height > 0 && r.right > innerWidth + 1)
+                    out.push(el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : '') + ' até ' + Math.round(r.right) + 'px');
+            }
+            return out.slice(0, 5);
+        })()`);
+        const horizontalOverflow = overflowing.length > 0;
         // Controles sem nome (leitor de tela não tem o que anunciar) e palcos fixos (sticky)
         // cujo conteúdo não cabe na altura da tela.
         const layoutIssues = await evaluate(`(() => {
@@ -201,7 +212,7 @@ async function main() {
         })()`);
         errors.push(...layoutIssues);
         c.close();
-        const result = {consoleErrors: errors, horizontalOverflow, shots};
+        const result = {consoleErrors: errors, horizontalOverflow, overflowing, shots};
         console.log(JSON.stringify(result, null, 2));
         process.exitCode = errors.length || horizontalOverflow ? 1 : 0;
     } finally {

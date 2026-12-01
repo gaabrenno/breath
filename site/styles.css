@@ -429,10 +429,26 @@ html:not(.js) .os-pick { display: none; }
   .fim-ring { width: min(220px, 60vw); }
   .screen { height: 380px; }
   .chapter-steps { grid-template-columns: 1fr; }
-  .install { grid-template-columns: 1fr; }
+  .install { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   :root { --header-h: 56px; }
+  .long { display: none; }
+  /* terminal: log mais baixo e os três botões numa linha só */
+  .term-log { height: 150px; font-size: .8rem; }
+  .term-ctrl { flex-wrap: nowrap; gap: 6px; padding: 0 12px 12px; }
+  .term-ctrl .btn { padding: 8px 10px; font-size: .82rem; }
+  /* abas numa linha só */
+  .env { flex-wrap: nowrap; width: 100%; justify-content: space-between; }
+  .env button { padding: 7px 9px; font-size: .84rem; }
+  .install-win .os-pick { flex-wrap: nowrap; }
+  .install-win .os-btn { flex: 1; justify-content: center; padding: 10px 8px; gap: 7px; font-size: .9rem; }
+  .install-win .os-btn svg { width: 17px; height: 17px; }
+  .screen { height: 300px; }
+  /* fim centralizado */
+  .fim .wrap { justify-items: center; text-align: center; }
+  .fim h2, .fim p { margin-left: auto; margin-right: auto; }
+  .fim-cta { justify-content: center; }
   .mock-top > span:first-child, .mock-sys, .mock-title, .mock-tasks { display: none; }
   .mock-anchor-gnome, .mock-anchor-kde { right: 12px; left: 12px; }
   .mock-pop, .mock-flyout { width: auto; }
@@ -457,6 +473,12 @@ html:not(.js) .os-pick { display: none; }
 
 @media (max-width: 380px) {
   .meter { display: none; }
+  /* abas de ambiente: em telas muito estreitas, a faixa rola de lado */
+  .env { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+  .env::-webkit-scrollbar { display: none; }
+  .env button { flex: none; }
+  .install-win .os-btn svg { display: none; }
+  .install-win .os-btn { padding: 10px 6px; }
   .top .wrap { gap: 10px; }
   .top .btn { padding: 8px 12px; }
 }
