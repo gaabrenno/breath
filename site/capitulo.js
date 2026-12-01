@@ -40,7 +40,7 @@ function init() {
             // Salto entre etapas: o anel anda com a transição dele; dentro da etapa, segue a rolagem.
             ring.classList.add('jump');
             clearTimeout(ring._t);
-            ring._t = setTimeout(() => ring.classList.remove('jump'), 700);
+            ring._t = setTimeout(() => ring.classList.remove('jump'), 500);
             stage = s;
             for (const el of steps)
                 el.classList.toggle('is-active', Number(el.dataset.step) === s);

@@ -146,6 +146,7 @@ code, kbd { font-family: var(--mono); }
 .term:focus-visible { outline-offset: 4px; border-radius: 16px; }
 .term-log > div { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 @starting-style { .term-log > div { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { @starting-style { .term-log > div { transform: none; } } }
 .term-cost { color: var(--yellow); }
 .term-dim { color: var(--ink-faint); }
 .term-err { color: var(--red); }
@@ -168,7 +169,7 @@ html:not(.js) .term-ctrl { display: none; }
 /* anel reutilizável */
 .ring { display: block; overflow: visible; }
 .ring-track { stroke: rgba(255, 255, 255, .14); }
-.ring-arc { transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 700ms var(--ease-out), stroke 200ms ease; }
+.ring-arc { transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 500ms var(--ease-out), stroke 200ms ease; }
 .ring-num { font: 700 11px var(--sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ---------- seções ---------- */
@@ -196,16 +197,19 @@ section.s + section.s { box-shadow: 0 -1px 0 var(--line); }
   .js .chapter-grid { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
   .js .chapter-ring { display: block; position: relative; width: min(400px, 100%); justify-self: center; }
   .js .chapter-ring .ring-arc { transition: stroke 200ms ease; }
-  .js .chapter-ring .ring.jump .ring-arc { transition: stroke-dashoffset 700ms var(--ease-out), stroke 200ms ease; }
+  .js .chapter-ring .ring.jump .ring-arc { transition: stroke-dashoffset 500ms var(--ease-out), stroke 200ms ease; }
   .js .chapter-toast { right: -8%; bottom: 4%; }
   .js .chapter-count { display: block; margin: 0 0 10px; font: 500 .85rem var(--mono); color: var(--ink-faint); }
   .js .chapter-steps { display: grid; grid-template-columns: 1fr; grid-template-areas: "step"; }
   .js .chapter-steps li {
     grid-area: step; padding: 0; background: none; box-shadow: none;
     opacity: 0; transform: translateY(8px);
-    transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+    transition: opacity 150ms ease, transform 0s linear 150ms; /* sai rápido, só com fade */
   }
-  .js .chapter-steps li.is-active { opacity: 1; transform: none; }
+  .js .chapter-steps li.is-active {
+    opacity: 1; transform: none;
+    transition: opacity 250ms var(--ease-out) 60ms, transform 250ms var(--ease-out) 60ms;
+  }
   .js .chapter-steps h3 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); margin-top: 0; }
   .js .chapter-steps p { font-size: 1.1rem; max-width: 40ch; }
   .js .chapter-steps .ring-mini { display: none; }
@@ -336,9 +340,14 @@ html:not(.js) .env-panel[hidden] { display: block !important; margin-top: 32px; 
 .steps span { display: block; }
 .steps code { color: var(--ink); font-size: .9em; overflow-wrap: anywhere; }
 /* painel escolhido pela pessoa: as linhas entram em sequência (momento raro, explica o que o instalador faz) */
-.os-panel.is-entering .install-out li, .os-panel.is-entering .steps li { animation: line-in 400ms var(--ease-out) both; animation-delay: calc(120ms + var(--i) * 70ms); }
-.os-panel.is-entering .cmdline { animation: line-in 300ms var(--ease-out) both; }
-@keyframes line-in { from { opacity: 0; transform: translateY(6px); } }
+.os-panel.is-entering .install-out li, .os-panel.is-entering .steps li {
+  transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
+  transition-delay: calc(40ms + var(--i) * 45ms);
+}
+.os-panel.is-entering .cmdline { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+@starting-style {
+  .os-panel.is-entering .install-out li, .os-panel.is-entering .steps li, .os-panel.is-entering .cmdline { opacity: 0; transform: translateY(6px); }
+}
 html:not(.js) .install-hint { display: none; }
 .cmd { display: grid; gap: 14px; padding: 18px 20px; border-radius: 14px; background: var(--deep); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .cmd code { font-size: .95rem; line-height: 1.6; overflow-wrap: anywhere; }
@@ -426,6 +435,12 @@ html:not(.js) .os-pick { display: none; }
   .js .chapter-toast { right: -40%; }
 }
 
+@media (max-width: 380px) {
+  .meter { display: none; }
+  .top .wrap { gap: 10px; }
+  .top .btn { padding: 8px 12px; }
+}
+
 /* ---------- menos movimento ---------- */
 @media (prefers-reduced-motion: reduce) {
   .js [data-enter] { transform: none; }
@@ -433,6 +448,7 @@ html:not(.js) .os-pick { display: none; }
   .breeze { display: none; }
   .ring-arc { transition: stroke 200ms ease; }
   .env-stage.is-live > .env-panel { filter: none; }
-  .os-panel.is-entering .install-out li, .os-panel.is-entering .steps li, .os-panel.is-entering .cmdline { animation: none; }
+  .os-panel.is-entering .install-out li, .os-panel.is-entering .steps li, .os-panel.is-entering .cmdline { transform: none !important; transition: opacity 200ms ease; transition-delay: 0ms; }
+  .term-log > div, .term-toast, .chapter-toast { transform: none !important; }
   .btn:active, .gh:active, .os-btn:active, .seg button:active { transform: none; }
 }

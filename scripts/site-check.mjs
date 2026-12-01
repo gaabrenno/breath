@@ -178,7 +178,14 @@ async function main() {
             }
             await shot(`${a.type}-${a.arg}`);
         }
-        const horizontalOverflow = await evaluate('document.documentElement.scrollWidth > innerWidth');
+        // O site usa overflow-x: clip (as brisas passam da borda de propósito), então scrollWidth
+        // não basta: procura também elementos visíveis que saem da tela, fora das brisas.
+        const horizontalOverflow = await evaluate(`document.documentElement.scrollWidth > innerWidth ||
+            [...document.querySelectorAll('body *')].some(el => {
+                if (el.closest('.breeze, [hidden], .env-panel:not(.is-active)')) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.right > innerWidth + 1;
+            })`);
         c.close();
         const result = {consoleErrors: errors, horizontalOverflow, shots};
         console.log(JSON.stringify(result, null, 2));
