@@ -3,292 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Breath · Seus limites do Claude na barra do Linux e do Windows</title>
-<meta name="description" content="O Breath mostra na barra do Linux e do Windows quanto você já usou do Claude na sessão de 5 horas e na semana, e avisa antes de acabar.">
+<title>Breath · Seus limites do Claude na barra do seu computador</title>
+<meta name="description" content="O Breath mostra na barra do seu computador quanto você já usou do Claude na sessão de 5 horas e na semana, e avisa antes de acabar.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://gaabrenno.github.io/breath/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Breath: seus limites do Claude na barra do Linux e do Windows">
-<meta property="og:description" content="Sessão de 5 horas e semana sempre à vista, com aviso antes de acabar. Open source, instala com um comando.">
+<meta property="og:title" content="Breath: seus limites do Claude na barra do seu computador">
+<meta property="og:description" content="Sessão de 5 horas e semana sempre à vista, com aviso antes de acabar. Open source, para Linux e Windows 11.">
 <meta property="og:url" content="https://gaabrenno.github.io/breath/">
 <meta name="theme-color" content="#0d172b">
+<script>
+  // Marca que há JavaScript (o CSS esconde/mostra o que depende dele) e libera a entrada do topo.
+  document.documentElement.classList.add('js');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('is-ready')));
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&display=swap" rel="stylesheet">
-<style>
-:root{
-  --air:#0d172b; --paper:#142139; --ink:#e9eef8; --ink-soft:#a3b1cc; --line:#23345a; --night:#0d172b; --deep:#091122;
-  --blue:#3b8eea; --yellow:#f5c542; --red:#e5484d; --panel:#2b2b2b; --bar:#161618;
-  --sans:"Atkinson Hyperlegible Next",system-ui,sans-serif;
-  --mono:"Atkinson Hyperlegible Mono",ui-monospace,monospace;
-}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-/* as brisas passam das bordas: corta sem criar rolagem lateral (clip não quebra o cabeçalho fixo, hidden quebraria) */
-html,body{overflow-x:clip}
-body{margin:0;background:var(--air);color:var(--ink);font:400 1.0625rem/1.6 var(--sans)}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
-
-/* topo */
-.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:14px 28px;margin:0 -28px;background:rgba(13,23,43,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1.5px solid transparent;transition:border-color .2s}
-.top.scrolled{border-bottom-color:var(--line)}
-.brand .mark{width:40px;height:40px;flex:none}
-.live-arc{stroke:var(--level,#3b8eea);stroke-dasharray:var(--deg,24) 360;transition:stroke .3s}
-.meter{font-size:.85rem;font-weight:500;color:var(--ink-soft);margin-left:6px;font-variant-numeric:tabular-nums}
-.meter b{color:var(--level,#3b8eea);font-weight:800;display:inline-block;min-width:3.2ch;text-align:right}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;text-decoration:none;letter-spacing:-.01em}
-/* logo em destaque */
-.mast{display:flex;align-items:center;gap:22px;margin:0 0 34px}
-.mast .big{width:132px;height:132px;flex:none;filter:drop-shadow(0 24px 40px rgba(0,0,0,.45))}
-.mast .word{font-weight:800;font-size:clamp(2.6rem,5vw,3.6rem);letter-spacing:-.03em;line-height:1}
-.mast .word small{display:block;font-size:1rem;font-weight:500;letter-spacing:0;color:var(--ink-soft);margin-top:8px}
-.gh{font-weight:500;text-decoration:none;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent}
-.gh:hover{border-color:var(--ink)}
-
-/* hero */
-.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;padding:36px 0 80px}
-.hero h1{font-weight:800;font-size:clamp(2rem,3.8vw,3rem);line-height:1.04;letter-spacing:-.025em;margin:0 0 22px;max-width:15ch}
-.hero .lede{font-size:1.25rem;color:var(--ink-soft);max-width:34ch;margin:0 0 30px}
-.hero .lede strong{color:var(--ink);font-weight:700}
-.cta{display:flex;gap:12px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;font:700 1rem var(--sans);padding:13px 20px;border-radius:12px;text-decoration:none;cursor:pointer;border:0}
-.btn-primary{background:var(--ink);color:var(--night)}
-.btn-primary:hover{background:#fff}
-.btn-ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
-.btn-ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
-
-/* brisa */
-.breeze{position:absolute;inset:-40px -28vw -20px -28vw;z-index:-1;pointer-events:none;overflow:visible}
-.breeze path{fill:none;stroke:#cfe0ff;stroke-linecap:round;stroke-width:2;stroke-dasharray:var(--dash) 2000;animation:blow var(--t) linear infinite;animation-delay:var(--d);opacity:0}
-@keyframes blow{0%{stroke-dashoffset:var(--dash);opacity:0}12%{opacity:var(--o)}80%{opacity:var(--o)}100%{stroke-dashoffset:-1500;opacity:0}}
-/* a cena do produto */
-.scene{position:relative;justify-self:end;width:100%;max-width:600px}
-.bar{position:relative;background:var(--bar);border:1px solid #2c3550;border-radius:20px 20px 12px 12px;height:80px;display:flex;align-items:center;gap:18px;padding:0 22px;color:#fff;box-shadow:0 34px 70px -30px rgba(0,0,0,.7)}
-.bar .clock{position:absolute;left:50%;transform:translateX(-50%)}
-.bar .sys{margin-left:auto;display:flex;gap:9px}.bar .sys i{width:14px;height:14px;border-radius:4px;background:#fff;opacity:.85}
-.bar .pill{width:42px;height:12px;border-radius:6px;background:#fff;opacity:.9}
-.bar .clock{font-weight:700;font-size:.95rem;opacity:.95}
-.rings{display:flex;gap:10px;background:rgba(255,255,255,.1);border-radius:14px;padding:5px 10px}
-.ring{display:grid;justify-items:center;line-height:1}
-.ring svg{width:54px;height:54px;display:block}
-.ring .track{stroke:rgba(255,255,255,.22)}
-.ring .arc{stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:var(--len) var(--len);stroke-dashoffset:calc(var(--len) * (1 - var(--p) / 100));animation:fill 1.4s cubic-bezier(.2,.7,.2,1) .35s both}
-.ring text{font:700 14px var(--sans);fill:#fff}
-.ring small{font-size:.74rem;opacity:.75;margin-top:2px}
-@keyframes fill{from{stroke-dashoffset:var(--len)}}
-.popup{margin:16px 0 0 34px;width:min(100% - 34px,410px);background:var(--panel);color:#eee;border-radius:18px;padding:18px 20px;border:1px solid #3a3f4c;box-shadow:0 34px 70px -28px rgba(0,0,0,.75);font-size:.9rem;line-height:1.45}
-.popup b.t{display:block;color:#fff;font-size:.9rem;margin-bottom:10px}
-.warn{background:rgba(245,197,66,.14);color:#f3e3b0;border-radius:10px;padding:10px 12px;margin-bottom:12px}
-.row{margin-bottom:12px}
-.row .h{display:flex;justify-content:space-between;font-size:.86rem}
-.row .h strong{color:#fff}
-.track-bar{height:6px;border-radius:3px;background:#444;margin:6px 0 4px;overflow:hidden}
-.track-bar i{display:block;height:100%;border-radius:3px;width:var(--p);animation:grow 1.4s cubic-bezier(.2,.7,.2,1) .35s both}
-@keyframes grow{from{width:0}}
-.row small{color:#aaa}
-.foot{color:#999;border-top:1px solid #3a3a3a;padding-top:9px;font-size:.75rem}
-
-/* seções */
-section.s{padding:68px 0;border-top:1.5px solid var(--line)}
-section.s h2{font-weight:800;font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;line-height:1.1;margin:0 0 16px;max-width:22ch}
-section.s .intro{color:var(--ink-soft);max-width:58ch;margin:0 0 36px;font-size:1.125rem}
-
-.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 48px}
-.how h3{font-size:1.15rem;margin:18px 0 6px;letter-spacing:-.01em}
-.how p{margin:0;color:var(--ink-soft);max-width:36ch}
-.how .vis{height:150px;display:flex;align-items:center}
-.states{display:flex;gap:16px;align-items:flex-end}
-.chip{display:grid;justify-items:center;gap:6px;font-size:.8rem;color:var(--ink-soft)}
-.chip svg{width:54px;height:54px}
-.quote{font-size:1.05rem;font-weight:700;line-height:1.35;border-left:4px solid var(--yellow);padding:4px 0 4px 16px;max-width:30ch}
-.bell{display:flex;gap:12px;align-items:center;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;max-width:300px}
-.bell .dot{width:12px;height:12px;border-radius:50%;background:var(--red);flex:none}
-.bell b{display:block;font-size:.95rem}
-.bell span{font-size:.88rem;color:var(--ink-soft)}
-
-table{width:100%;border-collapse:collapse;font-size:1.02rem}
-th,td{text-align:left;padding:18px 16px 18px 0;border-bottom:1.5px solid var(--line);vertical-align:top}
-th{font-weight:700;width:38%}
-td{color:var(--ink-soft)}
-caption{text-align:left}
-
-.install{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:56px;align-items:start}
-.cmd{background:var(--deep);border:1.5px solid var(--line);color:#e8eefc;border-radius:16px;padding:20px 22px;display:grid;gap:16px}
-.cmd code{font:400 1rem/1.6 var(--mono);white-space:normal;overflow-wrap:anywhere}
-.cmd button{justify-self:start;font:700 .95rem var(--sans);background:var(--ink);color:var(--night);border:0;padding:10px 18px;border-radius:10px;cursor:pointer}
-.cmd button:hover{background:#fff}
-.os{font-size:1rem;margin:22px 0 10px;color:var(--ink-soft);font-weight:700}
-.install .intro + .os{margin-top:0}
-.os-pick{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
-.os-btn{display:inline-flex;align-items:center;gap:10px;font:700 1rem var(--sans);color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 18px;cursor:pointer}
-.os-btn svg{width:22px;height:22px;flex:none}
-.os-btn:hover{border-color:var(--ink-soft)}
-.os-btn[aria-expanded="true"]{background:var(--ink);color:var(--night);border-color:var(--ink)}
-.os-btn:focus-visible{outline:2px solid #3b8eea;outline-offset:2px}
-.os-panel .os{margin-top:22px}
-.soon{margin-top:0}
-.install .cmd + .cur{margin-bottom:6px}
-.faq code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
-.cur code{font-family:var(--mono);font-size:.92em;color:var(--ink);overflow-wrap:anywhere}
-.reqs{margin:22px 0 0;padding:0;list-style:none;color:var(--ink-soft)}
-.reqs li{padding:6px 0 6px 26px;position:relative}
-.reqs li::before{content:"";position:absolute;left:4px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--blue)}
-.faq details{border-bottom:1.5px solid var(--line);padding:14px 0}
-.faq summary{font-weight:700;cursor:pointer}
-.faq p{color:var(--ink-soft);margin:10px 0 0}
-
-/* estrelas do repositório */
-.gh{display:inline-flex;align-items:center}
-.stars{display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding-left:10px;border-left:1.5px solid currentColor;font-variant-numeric:tabular-nums;font-weight:700}
-.stars[hidden]{display:none}
-.stars::before{content:"";width:14px;height:14px;background:var(--yellow);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'/%3E%3C/svg%3E") center/contain no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'/%3E%3C/svg%3E") center/contain no-repeat}
-.gh .stars{border-left-color:var(--line)}
-.btn-primary .stars{border-left-color:rgba(13,23,43,.25)}
-.btn-primary .stars::before{background:#c99a12}
-/* novidades */
-.cur{margin:18px 0 0;color:var(--ink-soft)}
-.cur b{color:var(--ink)}
-.cur a{color:var(--ink);text-underline-offset:3px}
-#versoes{max-width:760px}
-.rel-cur{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:26px 28px;margin-bottom:14px}
-.rel-cur header,.rel-old summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.rel-cur .ver{font-weight:800;font-size:2rem;letter-spacing:-.02em;line-height:1}
-.rel-old .ver{font-weight:700;font-size:1.1rem}
-.date{color:var(--ink-soft);font-size:.92rem}
-.kind{font-size:.82rem;font-weight:700;padding:4px 10px;border-radius:999px}
-.kind-novidades{background:rgba(59,142,234,.16);color:#9ccaff}
-.kind-correcao{background:rgba(163,177,204,.14);color:var(--ink-soft)}
-.notes{color:var(--ink-soft);margin-top:14px}
-.notes h4{color:var(--ink);font-size:1rem;margin:16px 0 6px}
-.notes h4:first-child{margin-top:4px}
-.notes ul{margin:0;padding-left:20px}
-.notes li{margin:4px 0}
-.notes code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
-.rel-old{border-bottom:1.5px solid var(--line);padding:14px 4px}
-.rel-old summary{cursor:pointer;list-style:none}
-.rel-old summary::-webkit-details-marker{display:none}
-.rel-old summary::after{content:"+";margin-left:auto;color:var(--ink-soft);font-weight:700}
-.rel-old[open] summary::after{content:"−"}
-.rel-fallback{color:var(--ink-soft)}
-.rel-fallback a{color:var(--ink)}
-.star{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap}
-.star p{color:var(--ink-soft);max-width:46ch;margin:0}
-footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5px solid var(--line)}
-
-@media (max-width:900px){
-  .breeze{inset:-40px -20px -20px -20px}
-  .hero{grid-template-columns:1fr;gap:44px;padding-top:16px}
-  .scene{justify-self:start}
-  .how{grid-template-columns:1fr}
-  .install{grid-template-columns:1fr;gap:36px}
-}
-@media (max-width:520px){
-  .meter-txt{display:none}.meter{margin-left:2px}.mast .big{width:96px;height:96px}
-  .wrap{padding:0 20px}
-  .bar{height:64px;padding:0 14px}.bar .clock,.bar .sys{display:none}.ring svg{width:44px;height:44px}.popup{margin-left:0;width:100%}
-  th{width:auto}th,td{display:block;padding:6px 0}td{padding-bottom:18px}
-}
-@media (prefers-reduced-motion:reduce){.ring .arc,.track-bar i{animation:none}.breeze path{animation:none;opacity:.08;stroke-dasharray:none}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body id="top">
-<div class="wrap">
-  <header class="top">
-    <a class="brand" href="#top" aria-label="Breath, voltar ao topo"><svg width="0" height="0" style="position:absolute"><defs>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16243a"/><stop offset="1" stop-color="#0b1220"/></linearGradient>
-<linearGradient id="lg-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fb3ff"/><stop offset="1" stop-color="#2f7de0"/></linearGradient>
-</defs></svg><svg class="mark" viewBox="0 0 256 256" aria-hidden="true">
+</defs></svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Breath, voltar ao topo"><svg class="mark" viewBox="0 0 256 256" aria-hidden="true">
 <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#lg-bg)" stroke="#2a3c63" stroke-width="2"/>
 <circle cx="104" cy="128" r="62" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="16"/>
-<circle class="live-arc" cx="104" cy="128" r="62" pathLength="360" fill="none" stroke-width="16" stroke-linecap="round" transform="rotate(30 104 128)"/>
+<circle class="live-arc" id="live-arc" cx="104" cy="128" r="62" pathLength="360" fill="none" stroke="#3b8eea" stroke-width="16" stroke-linecap="round" stroke-dasharray="18 360" transform="rotate(30 104 128)"/>
 <path d="M120 112 H192 C214 112 222 96 212 84 C204 75 190 80 192 92" fill="none" stroke="#cfe3fb" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M136 144 H200 C222 144 230 162 220 174 C212 183 198 178 200 166" fill="none" stroke="#f5c542" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 </svg><span>Breath</span><span class="meter" aria-hidden="true"><b id="pct">0%</b><span class="meter-txt"> da página</span></span></a>
-    <a class="gh" href="https://github.com/gaabrenno/breath">GitHub<span class="stars" data-estrelas hidden></span></a>
-  </header>
+    <a class="gh" href="https://github.com/gaabrenno/breath"><span class="gh-txt">GitHub</span><span class="stars" data-estrelas hidden></span></a>
+    <a class="btn btn-primary" href="#instalar">Instalar</a>
+  </div>
+</header>
 
-  <main>
-  <div class="hero">
+<main>
+  <section class="hero" aria-labelledby="titulo">
     <svg class="breeze" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true">
-      <path style="--dash:420;--t:11s;--d:0s;--o:.22" d="M0 150 C 260 110, 470 190, 760 150 S 1240 100, 1460 160 c 60 16 70 70 25 78 c -32 6 -44 -24 -24 -38"/>
-      <path style="--dash:300;--t:14s;--d:-4s;--o:.14" d="M0 330 C 300 290, 560 380, 880 330 S 1300 300, 1600 340"/>
-      <path style="--dash:520;--t:12s;--d:-7s;--o:.18" d="M0 480 C 240 520, 520 430, 820 470 S 1180 540, 1400 480 c 70 -18 110 30 70 58 c -30 20 -60 -10 -40 -28"/>
-      <path style="--dash:260;--t:16s;--d:-10s;--o:.1" d="M0 610 C 380 580, 700 650, 1050 600 S 1450 590, 1600 620"/>
-      <path style="--dash:360;--t:13s;--d:-2s;--o:.12" d="M0 60 C 320 40, 640 90, 980 60 S 1400 30, 1600 70"/>
+      <path style="--dash:420;--t:12s;--d:0s;--o:.12" d="M0 150 C 260 110, 470 190, 760 150 S 1240 100, 1460 160 c 60 16 70 70 25 78 c -32 6 -44 -24 -24 -38"/>
+      <path style="--dash:300;--t:15s;--d:-5s;--o:.08" d="M0 330 C 300 290, 560 380, 880 330 S 1300 300, 1600 340"/>
+      <path style="--dash:520;--t:13s;--d:-8s;--o:.1" d="M0 520 C 240 560, 520 470, 820 510 S 1180 580, 1400 520 c 70 -18 110 30 70 58 c -30 20 -60 -10 -40 -28"/>
     </svg>
-    <div>
-      <div class="mast"><svg class="big" viewBox="0 0 256 256" aria-hidden="true">
-<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#lg-bg)" stroke="#2a3c63" stroke-width="2"/>
-<circle cx="104" cy="128" r="62" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="16"/>
-<path d="M157.7 159.0 A62 62 0 1 1 157.7 97.0" fill="none" stroke="url(#lg-blue)" stroke-width="16" stroke-linecap="round"/>
-<path d="M120 112 H192 C214 112 222 96 212 84 C204 75 190 80 192 92" fill="none" stroke="#cfe3fb" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M136 144 H200 C222 144 230 162 220 174 C212 183 198 178 200 166" fill="none" stroke="#f5c542" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-</svg><div class="word">Breath<small>Limites do Claude na barra do seu computador</small></div></div>
-      <h1>Nesse ritmo, seu limite semanal acaba sexta de madrugada.</h1>
-      <p class="lede"><strong>O Breath te avisa antes.</strong> Ele mostra na barra do Linux e do Windows quanto você já usou do Claude na sessão de 5 horas e na semana.</p>
-      <div class="cta">
-        <a class="btn btn-primary" href="#instalar">Instalar</a>
-        <a class="btn btn-ghost" href="https://github.com/gaabrenno/breath">Ver no GitHub</a>
-      </div>
-    </div>
+    <div class="wrap">
+      <div>
+        <p class="hero-kicker" data-enter style="--d:80ms;--y:8px">// para quem vive no Claude Code</p>
+        <h1 id="titulo" data-enter style="--d:0ms;--y:12px;--dur:600ms">Saiba antes do seu limite acabar.</h1>
+        <p class="lede" data-enter style="--d:80ms;--y:8px">O Breath mostra na barra do seu computador quanto você já usou do Claude na sessão de 5 horas e na semana, e avisa antes de acabar.</p>
 
-    <div class="scene" aria-label="A barra do Linux com os dois anéis do Breath e o painel de detalhes aberto">
-      <div class="bar">
-        <span class="pill"></span>
-        <div class="rings">
-          <div class="ring" style="--p:42;--len:107">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="17" fill="none" stroke-width="3.6"/><circle class="arc" cx="20" cy="20" r="17" fill="none" stroke="#3b8eea" stroke-width="3.6"/><text x="20" y="25" text-anchor="middle">42</text></svg>
-            <small>5h</small>
+        <div class="hero-install" id="hero-install" data-enter style="--d:140ms;--y:6px">
+          <div class="seg" role="tablist" aria-label="Seu sistema">
+            <button type="button" role="tab" id="hero-tab-linux" aria-selected="true" aria-controls="hero-linux" data-hero-os="linux">Linux</button>
+            <button type="button" role="tab" id="hero-tab-windows" aria-selected="false" aria-controls="hero-windows" data-hero-os="windows" tabindex="-1">Windows 11</button>
           </div>
-          <div class="ring" style="--p:78;--len:107">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="17" fill="none" stroke-width="3.6"/><circle class="arc" cx="20" cy="20" r="17" fill="none" stroke="#f5c542" stroke-width="3.6"/><text x="20" y="25" text-anchor="middle">78</text></svg>
-            <small>sem</small>
+          <div class="cmdline" role="tabpanel" id="hero-linux" aria-labelledby="hero-tab-linux" data-hero-panel="linux">
+            <code id="cmd-hero">curl -fsSL https://raw.githubusercontent.com/<wbr>gaabrenno/breath/main/install.sh | bash</code>
+            <button type="button" class="btn btn-primary btn-sm" data-copy="cmd-hero">Copiar</button>
+          </div>
+          <div class="win-get" role="tabpanel" id="hero-windows" aria-labelledby="hero-tab-windows" data-hero-panel="windows" hidden>
+            <a class="btn btn-primary" id="hero-exe" href="https://github.com/gaabrenno/breath/releases/latest">Baixar instalador (.exe)</a>
+            <p>Windows 11, 64 bits. Depois de instalar, abra o Breath uma vez pelo menu Iniciar.</p>
+          </div>
+          <p class="hero-os">Para Linux e Windows 11. O macOS está nos planos.</p>
+        </div>
+      </div>
+
+      <div id="playground" data-enter style="--d:0ms;--y:0px;--dur:400ms">
+        <div class="term" aria-label="Exemplo: uma sessão do Claude Code com os anéis do Breath">
+          <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>~/projeto — claude</span></div>
+          <div class="term-log"><div>› <b>claude</b> "escreva os testes do checkout" <span style="color:var(--yellow)">+9%</span></div></div>
+          <div class="tray">
+            <svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="ring-track" cx="20" cy="20" r="16" fill="none" stroke-width="4"/><circle class="ring-arc" cx="20" cy="20" r="16" pathLength="100" fill="none" stroke="#3b8eea" stroke-width="4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="58"/><text class="ring-num" x="20" y="24" text-anchor="middle">42</text></svg>
+            <svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="ring-track" cx="20" cy="20" r="16" fill="none" stroke-width="4"/><circle class="ring-arc" cx="20" cy="20" r="16" pathLength="100" fill="none" stroke="#f5c542" stroke-width="4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="22"/><text class="ring-num" x="20" y="24" text-anchor="middle">78</text></svg>
+            <span class="tray-text">Sessão em <b>42%</b>, semana em <b>78%</b></span>
           </div>
         </div>
-        <span class="clock">qua 14:32</span>
-        <span class="sys" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>
-      <div class="popup" aria-hidden="true">
-        <b class="t">Limites do Claude, plano Pro</b>
-        <div class="warn"><b>Atenção.</b> Nesse ritmo, você vai esgotar seu limite semanal sexta de madrugada, antes da redefinição de segunda.</div>
-        <div class="row"><div class="h"><span>Sessão (janela de 5h)</span><strong>42%</strong></div><div class="track-bar"><i style="--p:42%;background:#3b8eea"></i></div><small>Reseta às 17:00, em 2h 28min</small></div>
-        <div class="row"><div class="h"><span>Semanal (todos os modelos)</span><strong>78%</strong></div><div class="track-bar"><i style="--p:78%;background:#f5c542"></i></div><small>Reseta seg 30 nov, 01:00</small></div>
-        <div class="foot">Atualizado há 1 minuto</div>
       </div>
     </div>
-  </div>
+  </section>
 
   <section class="s" id="como-funciona">
-    <h2>Seu fôlego, sempre à vista</h2>
-    <p class="intro">Dois anéis na barra: a sessão de 5 horas e a semana. Passe o mouse para ver os detalhes.</p>
-    <div class="how">
-      <div>
-        <div class="vis states" aria-hidden="true">
-          <div class="chip"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#23345a" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="#3b8eea" stroke-width="4" stroke-linecap="round" stroke-dasharray="40 101" transform="rotate(-90 20 20)"/></svg>Tranquilo</div>
-          <div class="chip"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#23345a" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="#f5c542" stroke-width="4" stroke-linecap="round" stroke-dasharray="80 101" transform="rotate(-90 20 20)"/></svg>Atenção</div>
-          <div class="chip"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#23345a" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="#e5484d" stroke-width="4" stroke-linecap="round" stroke-dasharray="94 101" transform="rotate(-90 20 20)"/></svg>Acabando</div>
-        </div>
-        <h3>Veja de relance</h3>
-        <p>A cor muda com o uso: azul é tranquilo, amarelo pede atenção, vermelho avisa que está acabando.</p>
-      </div>
-      <div>
-        <div class="vis"><p class="quote">“Nesse ritmo, você esgota a sessão por volta das 16:40.”</p></div>
-        <h3>Saiba antes de acabar</h3>
-        <p>O Breath calcula o seu ritmo e diz se o limite vai acabar antes do reset, e quando.</p>
-      </div>
-      <div>
-        <div class="vis"><div class="bell"><span class="dot"></span><div><b>Claude: 90% do limite</b><span>Semanal em 91%</span></div></div></div>
-        <h3>Um aviso aos 90%</h3>
-        <p>Uma notificação do sistema quando um limite passa de 90%, uma vez por janela.</p>
+    <div class="wrap">
+      <h2>Seu fôlego, sempre à vista</h2>
+      <p class="intro">Dois anéis na barra: a sessão de 5 horas e a semana. Passe o mouse para ver os detalhes.</p>
+      <div class="how">
+        <div><h3>Veja de relance</h3><p>A cor muda com o uso: azul é tranquilo, amarelo pede atenção, vermelho avisa que está acabando.</p></div>
+        <div><h3>Saiba antes de acabar</h3><p>O Breath calcula o seu ritmo e diz se o limite vai acabar antes do reset, e quando.</p></div>
+        <div><h3>Um aviso aos 90%</h3><p>Uma notificação do sistema quando um limite passa de 90%, uma vez por janela.</p></div>
       </div>
     </div>
   </section>
 
   <section class="s" id="onde">
+    <div class="wrap">
     <h2>Funciona no Linux e no Windows</h2>
     <p class="intro">No Linux, o instalador descobre o seu ambiente e coloca o Breath no lugar certo. No Windows, ele é um app próprio, instalado pelo winget.</p>
     <table>
@@ -297,13 +107,15 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
       <tr><th scope="row">Hyprland, Sway, i3</th><td>O comando <code>breath</code>, pronto para a waybar, a polybar e o i3blocks.</td></tr>
       <tr><th scope="row">Windows 11</th><td>Dois anéis na bandeja da barra de tarefas. O clique abre o painel de detalhes; um aviso ajuda a fixá-los na barra.</td></tr>
     </table>
+    </div>
   </section>
 
   <section class="s" id="instalar">
+    <div class="wrap">
     <div class="install">
       <div>
-        <h2>Instale com um comando</h2>
-        <p class="intro" style="margin-bottom:28px">Sem login e sem configuração. O Breath usa a sessão que o Claude Code já tem no seu computador e se atualiza sozinho.</p>
+        <h2 id="instalar-titulo" tabindex="-1">Instale com um comando</h2>
+        <p class="intro">Sem login e sem configuração. O Breath usa a sessão que o Claude Code já tem no seu computador e se atualiza sozinho.</p>
         <div class="os-pick" role="group" aria-label="Escolha o seu sistema">
           <button type="button" class="os-btn" aria-expanded="false" aria-controls="os-linux"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c-2.2 0-3.6 1.9-3.6 4.4 0 1.3.3 2.3-.4 3.5-.9 1.5-2.6 3.3-2.6 5.7 0 .9.2 1.7.6 2.4-.6.3-1.6.6-1.6 1.4 0 1 1.7 1.1 3 1.6 1 .4 1.6 1 2.6 1 .9 0 1.3-.5 2-.6.5 0 1.1.1 1.6.1s1.1-.1 1.6-.1c.7.1 1.1.6 2 .6 1 0 1.6-.6 2.6-1 1.3-.5 3-.6 3-1.6 0-.8-1-1.1-1.6-1.4.4-.7.6-1.5.6-2.4 0-2.4-1.7-4.2-2.6-5.7-.7-1.2-.4-2.2-.4-3.5C15.6 3.9 14.2 2 12 2Zm-1.4 4.2c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1Zm2.8 0c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1ZM12 9.3c.9 0 2 .6 2 1.1 0 .4-1.1 1.1-2 1.1s-2-.7-2-1.1c0-.5 1.1-1.1 2-1.1Zm0 3.7c1.9 0 3.3 1.6 3.3 3.9 0 1.6-1.4 2.6-3.3 2.6s-3.3-1-3.3-2.6c0-2.3 1.4-3.9 3.3-3.9Z"/></svg><span>Linux</span></button>
           <button type="button" class="os-btn" aria-expanded="false" aria-controls="os-windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4.5 10.5 3.4v7.9H3V4.5Zm8.5-1.2L21 2v9.3h-9.5V3.3ZM3 12.7h7.5v7.9L3 19.5v-6.8Zm8.5 0H21V22l-9.5-1.3v-8Z"/></svg><span>Windows</span></button>
@@ -313,7 +125,7 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
           <h3 class="os">No Linux</h3>
           <div class="cmd">
             <code id="cmd">curl -fsSL https://raw.githubusercontent.com/<wbr>gaabrenno/breath/main/install.sh | bash</code>
-            <button type="button" data-copy="cmd">Copiar</button>
+            <button type="button" class="btn btn-primary btn-sm" data-copy="cmd">Copiar</button>
           </div>
           <p class="cur">Instala a versão mais recente: <b data-versao>v1.1.1</b>. <a href="#novidades">O que mudou</a></p>
         </div>
@@ -321,7 +133,7 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
           <h3 class="os">No Windows 11</h3>
           <div class="cmd">
             <code id="cmd-win">winget install gaabrenno.Breath</code>
-            <button type="button" data-copy="cmd-win">Copiar</button>
+            <button type="button" class="btn btn-primary btn-sm" data-copy="cmd-win">Copiar</button>
           </div>
           <p class="cur">Depois do <code>winget install</code>, abra o Breath uma vez pelo menu Iniciar: o winget não abre o app, e é essa primeira abertura que liga o início com o Windows e mostra o aviso para fixar os anéis. Depois de um <code>winget upgrade</code>, abra de novo pelo menu Iniciar.</p>
           <p class="cur">A entrada no winget ainda está sendo publicada. Até lá, baixe o instalador <code>Breath_X.Y.Z_x64-setup.exe</code> nas <a href="https://github.com/gaabrenno/breath/releases">Releases</a>. Se o Controle Inteligente de Aplicativos (Smart App Control) estiver ligado, ele bloqueia o Breath, que não é assinado.</p>
@@ -341,52 +153,36 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
         <details><summary>Como desinstalo?</summary><p>No Linux, um comando remove tudo. Ele está no README do projeto. No Windows, use Configurações → Aplicativos ou <code>winget uninstall gaabrenno.Breath</code>.</p></details>
       </div>
     </div>
+    </div>
   </section>
 
   <section class="s" id="novidades">
+    <div class="wrap">
     <h2>Novidades</h2>
     <p class="intro">Cada versão diz se traz algo novo ou se só corrige o que já existia. As instalações recebem a versão nova sozinhas.</p>
     <div id="versoes" aria-live="polite"><p class="rel-fallback">Carregando as versões…</p></div>
+    </div>
   </section>
 
   <section class="s star">
-    <svg class="breeze" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true">
-      <path style="--dash:380;--t:12s;--d:-3s;--o:.16" d="M0 90 C 300 60, 620 130, 940 90 S 1320 60, 1480 100 c 55 14 62 60 22 66 c -28 4 -38 -20 -20 -32"/>
-      <path style="--dash:280;--t:15s;--d:-8s;--o:.1" d="M0 220 C 360 190, 720 250, 1080 210 S 1450 200, 1600 230"/>
-    </svg>
+    <div class="wrap">
     <div>
       <h2>Seu fôlego chegou a 100%</h2>
       <p>Antes do reset, que tal uma estrela no GitHub? O Breath é open source, e a estrela ajuda outras pessoas a encontrar o projeto.</p>
     </div>
     <a class="btn btn-primary" href="https://github.com/gaabrenno/breath">Dar uma estrela no GitHub<span class="stars" data-estrelas hidden></span></a>
+    </div>
   </section>
-  </main>
 
-  <footer>Breath é um projeto independente, sem ligação com a Anthropic. Feito com Claude Code.</footer>
-</div>
+</main>
+
+<footer><div class="wrap">Breath é um projeto independente, sem ligação com a Anthropic. Feito com Claude Code.</div></footer>
+
+<script type="module" src="topo.js"></script>
 <script type="module" src="novidades.js"></script>
 <script type="module" src="estrelas.js"></script>
 <script>
-// O logo do cabeçalho "consome" conforme a página rola: azul, amarelo a partir de 75%, vermelho a partir de 90%.
-(() => {
-  const root = document.documentElement, top = document.querySelector('.top'), pct = document.getElementById('pct');
-  const MIN = 18, MAX = 300; // graus do arco do logo (o original tem 300°)
-  let ticking = false;
-  function update() {
-    ticking = false;
-    const max = root.scrollHeight - innerHeight;
-    const p = max > 0 ? Math.min(100, Math.max(0, scrollY / max * 100)) : 100;
-    const level = p >= 90 ? '#e5484d' : p >= 75 ? '#f5c542' : '#3b8eea';
-    top.style.setProperty('--deg', (MIN + (MAX - MIN) * p / 100).toFixed(1));
-    top.style.setProperty('--level', level);
-    pct.textContent = Math.round(p) + '%';
-    top.classList.toggle('scrolled', scrollY > 8);
-  }
-  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, {passive: true});
-  addEventListener('resize', update);
-  update();
-})();
-// Escolha do sistema: os três modos começam escondidos; um clique abre o escolhido e fecha os outros.
+// Escolha do sistema na seção Instalar (provisório até instalar.js): um clique abre o escolhido e fecha os outros.
 (() => {
   const btns = [...document.querySelectorAll('.os-btn')];
   for (const b of btns) b.addEventListener('click', () => {
@@ -398,12 +194,6 @@ footer{padding:34px 0 50px;color:var(--ink-soft);font-size:.92rem;border-top:1.5
     }
   });
 })();
-for (const btn of document.querySelectorAll('[data-copy]')) btn.addEventListener('click', async e => {
-  const b = e.currentTarget;
-  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = 'Copiado'; }
-  catch { b.textContent = 'Selecione e copie'; }
-  setTimeout(() => { b.textContent = 'Copiar'; }, 2000);
-});
 </script>
 </body>
 </html>
