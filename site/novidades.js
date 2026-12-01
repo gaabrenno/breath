@@ -1,7 +1,8 @@
 // Seção "Novidades" do site: busca as Releases do GitHub (criadas pelo
 // scripts/release.sh a partir do CHANGELOG.md) e mostra a versão atual e as anteriores.
 
-const API = 'https://api.github.com/repos/gaabrenno/breath/releases?per_page=8';
+import {fetchReleases} from './releases.js';
+
 const RELEASES = 'https://github.com/gaabrenno/breath/releases';
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -79,10 +80,7 @@ async function load() {
     if (!list)
         return;
     try {
-        const res = await fetch(API, {headers: {Accept: 'application/vnd.github+json'}});
-        if (!res.ok)
-            throw new Error(`HTTP ${res.status}`);
-        const items = (await res.json()).filter(r => !r.draft && !r.prerelease).map(releaseView);
+        const items = (await fetchReleases()).map(releaseView);
         if (!items.length)
             throw new Error('sem releases');
         const [cur, ...old] = items;
